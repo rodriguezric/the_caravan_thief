@@ -1386,7 +1386,7 @@ func autoplay() -> void:
 		"S1":
 			for id in ["guards", "ollo", "factor"]:
 				if not Game.flag("heard_" + id):
-					w.player.position = w.tile_center([Vector2i(10, 7), Vector2i(18, 6), Vector2i(26, 6)][["guards", "ollo", "factor"].find(id)])
+					w.player.position = w.tile_center([Vector2i(10, 7), Vector2i(18, 5), Vector2i(26, 6)][["guards", "ollo", "factor"].find(id)])
 					await _listen(id)
 					return
 		"S2":

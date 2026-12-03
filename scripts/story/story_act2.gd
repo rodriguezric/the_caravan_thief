@@ -440,56 +440,43 @@ func _s5_dosha() -> void:
 		await s.say("dosha", "Fen's boy. The one who talks. I heard you robbed the Factor.", "smirk")
 		await s.say("rook", "Heard from who?", "shock")
 		await s.say("dosha", "Everybody, darling. There's a poster.", "laugh")
+	else:
+		await s.say("dosha", "Back again, darling? Let's see what you've got.", "smirk")
 	while true:
-		var opts := ["Sell", "Buy supplies", "Ask about the map on the wall", "Leave"]
-		var r := await s.choose("Dosha's stall. Other people's things, neatly priced. You have %d coin." % Game.v("coin"), opts, "dosha")
+		var r := await s.choose("Dosha's stall. Other people's things, neatly priced.", ["Trade", "Ask about the map", "Leave"], "dosha")
 		match r:
 			0:
-				await _dosha_sell()
+				await _dosha_trade()
 			1:
-				await _dosha_buy()
-			2:
 				await _dosha_map()
 			_:
 				await s.say("dosha", "Come back when you've stolen something interesting.", "smile")
 				return
 
 
-func _dosha_sell() -> void:
-	var sellable: Array = Game.run.items.filter(func(x): return int(Data.item(x).get("value", 0)) > 0 and x != "ledger")
-	if Game.has_item("ledger"):
-		await s.say("dosha", "And put that cream book away. I don't touch the Factor's ledgers. Nobody does. Not even me.", "worried")
-	if sellable.is_empty():
-		await s.say("dosha", "Nothing I want, darling.", "")
-		return
-	var opts := sellable.map(func(x): return "%s  (%d)" % [Data.item(x).name, int(Data.item(x).value)])
-	opts.append("Never mind")
-	var r := await s.choose("Sell what?", opts, "dosha")
-	if r >= sellable.size():
-		return
-	var id: String = sellable[r]
-	var got := Game.sell_item(id)
-	s.sfx("coins", 1.0, -4.0)
-	Game.choose("Sold %s to Dosha." % Data.item(id).name)
-	await s.say("dosha", "%d coin. Pleasure doing crimes with you." % got, "smile")
-	if id == "icon":
+## What Dosha always has under the counter, and what she charges.
+const DOSHA_STOCK := [["salve", 15], ["smoke", 12], ["tonic", 10], ["sand", 8], ["bread", 4]]
+
+
+func _dosha_trade() -> void:
+	## The shop window over the stall. Dosha's comments come after it closes.
+	var w := ShopWindow.new(DOSHA_STOCK, "dosha")
+	s.m.cine_layer.add_child(w)
+	w.modulate.a = 0.0
+	w.create_tween().tween_property(w, "modulate:a", 1.0, 0.15)
+	await w.run()
+	var sold: Array = w.sold
+	await w.create_tween().tween_property(w, "modulate:a", 0.0, 0.15).finished
+	w.queue_free()
+	for id in sold:
+		Game.choose("Sold %s to Dosha." % Data.item(id).name)
+	if sold.has("icon"):
 		await s.think("A painted saint, worn smooth by a family's hands. Dosha drops it into a bucket of other saints.")
-
-
-func _dosha_buy() -> void:
-	var stock := [["salve", 15], ["smoke", 12], ["tonic", 10], ["sand", 8], ["bread", 4]]
-	var opts := stock.map(func(x): return "%s  (%d)" % [Data.SUPPLIES[x[0]].name, x[1]])
-	opts.append("Never mind")
-	var r := await s.choose("Buy what? (%d coin)" % Game.v("coin"), opts, "dosha")
-	if r >= stock.size():
-		return
-	if Game.v("coin") < int(stock[r][1]):
-		await s.say("dosha", "That's not enough coin, darling. That's not even enough to be rude about.", "smirk")
-		return
-	Game.add("coin", -int(stock[r][1]), true)
-	Game.add_supply(stock[r][0], 1)
-	s.sfx("coin", 1.0, -6.0)
-	await s.say("dosha", "Enjoy. No refunds. No questions.", "smile")
+	if Game.has_item("ledger") and not Game.flag("dosha_ledger"):
+		Game.set_flag("dosha_ledger")
+		await s.say("dosha", "And put that cream book away. I don't touch the Factor's ledgers. Nobody does. Not even me.", "worried")
+	elif not sold.is_empty():
+		await s.say("dosha", "Pleasure doing crimes with you.", "smile")
 
 
 func _dosha_map() -> void:

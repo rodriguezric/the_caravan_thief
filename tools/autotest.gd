@@ -21,6 +21,9 @@ extends Node
 ## and the next cutscene is printed as "[auto] FLASH" (a field flash).
 ##   flashcheck       self-test: stages one field flash; the watcher must catch it
 ##   cine:<name>      a backdrop, screenshot
+##   shop             S5 Dosha's stall: greeting, then the shop window by keys
+##                    (buy, can't afford, sell) and by taps (tab, row twice,
+##                    Leave); prints PASS or FAIL lines
 ##   touch            by touch: the field layout, the lock watchdog, drag
 ##                    scrolling in Settings/Achievements, a tap-the-screen minigame
 
@@ -540,6 +543,9 @@ func _run(scenario: String) -> void:
 		"touch":
 			await _touch_test()
 			get_tree().quit()
+		"shop":
+			await _shop_test()
+			get_tree().quit()
 		"balance":
 			# each key fight several times with a sensible autopilot
 			var cases := [
@@ -616,6 +622,115 @@ func _swipe(from: Vector2, to: Vector2, steps: int = 8) -> void:
 		await get_tree().process_frame
 	_finger(_to_window(to), false)
 	await wait(0.4)
+
+
+func _shop_window() -> ShopWindow:
+	for c in main.cine_layer.get_children():
+		if c is ShopWindow and not c.is_queued_for_deletion():
+			return c
+	return null
+
+
+func _tap_game(p: Vector2) -> void:
+	## One finger tap at a point in game pixels.
+	_finger(_to_window(p), true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_finger(_to_window(p), false)
+	await wait(0.25)
+
+
+func _shop_test() -> void:
+	var fails := []
+	Game.new_run()
+	_preset()
+	Game.run.scene = "S5"
+	var act: Node = main.story.acts.act2
+	main.story.part = act
+	main.load_map(act.kesh_map(), Vector2i(5, 5), 1)
+	main.fade_rect.color.a = 0.0
+	main.in_story = true
+	Game.run.vars["coin"] = 30
+	Game.run.items.append_array(["icon", "silk"])
+	await wait(0.5)
+	act._s5_dosha()
+	await wait(1.2)
+	await shot("shop_greeting")
+	# through the greeting and the Trade choice by OK
+	for i in 30:
+		if _shop_window() != null:
+			break
+		await tap("accept", 0.35)
+	var w := _shop_window()
+	if w == null:
+		print("[auto] shop FAIL: the window never opened")
+		return
+	await wait(0.4)
+	await shot("shop_buy")
+	if not w.is_in_group("tap_targets"):
+		fails.append("window isn't a tap target")
+	var salve0 := Game.supply("salve")
+	await tap("accept")  # salve, 15
+	await shot("shop_bought")
+	await tap("accept")  # salve again: 0 left
+	if Game.v("coin") != 0 or Game.supply("salve") != salve0 + 2:
+		fails.append("keys: two salves should leave 0 coin, got %d coin, %d salves" % [Game.v("coin"), Game.supply("salve")])
+	await tap("accept")  # can't afford
+	await shot("shop_unaffordable")
+	if Game.v("coin") != 0:
+		fails.append("bought with no coin")
+	await tap("right")
+	await shot("shop_sell")
+	await tap("accept")  # the icon (8)
+	await tap("accept")  # the silk (50)
+	if Game.v("coin") != 58 or Game.has_item("icon") or Game.has_item("silk"):
+		fails.append("keys: selling icon+silk should give 58 coin, got %d, items %s" % [Game.v("coin"), Game.run.items])
+	await shot("shop_sold_all")
+	# by touch: wake the controls, tap the Buy tab, tonic (row 2) twice
+	_finger(_to_window(Vector2(40, 120)), true)
+	await wait(0.1)
+	_finger(_to_window(Vector2(40, 120)), false)
+	await wait(0.4)
+	await _tap_game(Vector2(66, 10))
+	if w.cat != 0:
+		fails.append("tapping the Buy tab didn't switch")
+	var tonic0 := Game.supply("tonic")
+	var row2 := Vector2(40, 22 + 4 + 4 + 2 * 14 + 7)
+	await _tap_game(row2)
+	await shot("shop_touch_picked")
+	if Game.supply("tonic") != tonic0:
+		fails.append("first tap on a row bought it")
+	await _tap_game(row2)
+	await wait(0.2)
+	if Game.supply("tonic") != tonic0 + 1 or Game.v("coin") != 48:
+		fails.append("second tap didn't buy the tonic (%d tonic, %d coin)" % [Game.supply("tonic"), Game.v("coin")])
+	await shot("shop_touch_bought")
+	await _tap_game(Vector2(294, 172))  # Leave
+	await wait(0.5)
+	if _shop_window() != null:
+		fails.append("Leave didn't close the window")
+	await wait(0.5)
+	await shot("shop_after")
+	if not Game.run.get("choices", []).any(func(c) -> bool: return str(c.get("text", "")) == "Sold Pilgrim's Icon to Dosha."):
+		fails.append("sale not recorded in the route choices")
+	# X closes it too
+	var w2 := ShopWindow.new([["bread", 4]], "dosha")
+	main.cine_layer.add_child(w2)
+	var closed := [false]
+	var runner := func() -> void:
+		await w2.run()
+		closed[0] = true
+	runner.call()
+	await wait(0.2)
+	await tap("cancel")
+	if not closed[0] or w2.is_in_group("tap_targets"):
+		fails.append("X didn't close the window (or it stayed a tap target)")
+	w2.queue_free()
+	print("[auto] shop: coin %d, supplies %s" % [Game.v("coin"), Game.run.supplies])
+	if fails.is_empty():
+		print("[auto] shop PASS")
+	for f in fails:
+		print("[auto] shop FAIL: ", f)
 
 
 func _touch_test() -> void:

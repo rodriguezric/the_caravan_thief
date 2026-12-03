@@ -1,5 +1,31 @@
 # Patch Notes
 
+## 2026-12-03 18:15 EST — `feature_dosha_shop_items_window` (v0.11.0)
+
+Dosha's stall is now a proper shop window instead of a list of text lines.
+
+- Talk to Dosha: she greets Rook first ("Back again, darling?" on later
+  visits), then offers Trade / Ask about the map / Leave. Trade opens the
+  shop over the stall.
+- The shop is the items window in buy mode: a SHOP header, Buy and Sell
+  tabs, the purse top right, rows with each thing's icon, name and price
+  (dimmed when Rook can't afford it), and a detail pane with the big icon,
+  price, weight and how telling it is (for goods), the description, and a
+  "Buy for N coin" / "Sell for N coin" / "Not enough coin" line.
+- Z buys or sells, X leaves, Left/Right switch tabs. By touch: tap a tab,
+  tap a row to pick it and again to buy or sell, or tap Leave. Each deal
+  shows a short note with the thing's icon. By touch the purse steps left
+  of the B button.
+- Dosha still won't touch the Factor's ledger (said once now), still
+  drops a sold icon into her bucket of saints, and every sale is still
+  recorded for the route summary.
+- New `CT_TEST=shop` autotest: greeting, buying by keys until broke,
+  selling, buying by double tap, Leave and X. Prints PASS or FAIL lines.
+- `scripts/screens/shop_window.gd` (new `ShopWindow`, reuses
+  `ItemsWindow._icon_at` / `info`). `scripts/story/story_act2.gd`:
+  `_s5_dosha()`, `_dosha_trade()`, `DOSHA_STOCK` (replaces `_dosha_buy` /
+  `_dosha_sell`). `tools/autotest.gd`: `_shop_test()`, `_tap_game()`.
+
 ## 2026-11-12 20:28 EST — `feature_stealth_and_transition_autotests` (v0.10.0)
 
 Automated tests for stealth catches and field flashes between scenes.

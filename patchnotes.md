@@ -1,5 +1,18 @@
 # Patch Notes
 
+## 2026-12-03 18:37 EST — `bugfix_achievement_toast_covers_battle_objective` (v0.11.6)
+
+Achievement toasts wait until a battle is over instead of covering its objective.
+
+- An achievement earned mid-fight (Thousand Hands, Dominion, Everyone Is a
+  Thief...) used to slide its gold card over the objective badge ("DEFEAT
+  THEM", "HOLD THE BRIDGE: 3") and the end of the help line. Toasts now
+  queue while a battle is on screen and the results card is up, then show
+  once the fight has closed.
+- `scripts/main.gd`: new `_toasts_held()` (hold_toasts or a live battle);
+  `_show_toasts()` waits on it and tucks away a toast if a battle starts
+  mid-slide.
+
 ## 2026-12-03 18:35 EST — `bugfix_battle_status_words_over_help_line` (v0.11.5)
 
 Status words and numbers in battle no longer pop up on top of the help line.

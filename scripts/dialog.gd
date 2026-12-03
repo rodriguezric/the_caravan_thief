@@ -83,6 +83,8 @@ func _init() -> void:
 
 
 func _process(delta: float) -> void:
+	# the name tag rides on the box's top edge, so it slides in with it
+	name_box.position.y = box.position.y - 12.0
 	if arrow.visible:
 		arrow.position.y = 35 + (1 if fmod(Time.get_ticks_msec() / 1000.0, 0.6) < 0.3 else 0)
 	_anim_t += delta
@@ -198,9 +200,12 @@ func _set_portrait(opts: Dictionary) -> void:
 	elif changed:
 		pframe.position = Vector2(x + (-30 if side == "left" else 30), 40)
 		pframe.modulate.a = 0.0
+		# while the box is still sliding up, the face waits for it, so it
+		# never shows on its own over the picture (or over a dark screen)
+		var wait := 0.12 if box.position.y > 140.0 else 0.0
 		_portrait_tween = create_tween().set_parallel(true)
-		_portrait_tween.tween_property(pframe, "position:x", x, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_portrait_tween.tween_property(pframe, "modulate:a", 1.0, 0.12)
+		_portrait_tween.tween_property(pframe, "position:x", x, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(wait)
+		_portrait_tween.tween_property(pframe, "modulate:a", 1.0, 0.12).set_delay(wait)
 	elif mood_changed:
 		# same speaker, new expression: a little squash
 		pframe.scale = Vector2(1.06, 0.94)
@@ -240,9 +245,9 @@ func _prepare(speaker: String, opts: Dictionary) -> void:
 	name_box.size.x = Art.text_width(speaker) + 12
 	if pframe.visible:
 		name_box.position.x = 10.0 if _portrait_side == "left" else 310.0 - name_box.size.x
-		name_box.position.y = 116
+		name_box.position.y = box.position.y - 12.0
 	else:
-		name_box.position = Vector2(10, 116)
+		name_box.position = Vector2(10, box.position.y - 12.0)
 	text.add_theme_color_override("font_color", opts.get("color", Pal.TEXT if speaker != "" else Pal.CREAM))
 
 

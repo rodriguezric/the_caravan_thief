@@ -108,8 +108,12 @@ func _draw_game(d: Node2D) -> void:
 		d.draw_rect(r, Pal.INK)
 		d.draw_rect(r.grow(-1), Pal.PANEL.lerp(Pal.WOOD, 0.3) if not taken.has(id) else Pal.PANEL.lerp(Pal.GLOW, 0.2))
 		_draw_item(d, id, p + Vector2(0, -6))
-		var nm := Art.font
-		d.draw_string(nm, p + Vector2(-27, 18), str(it.name), HORIZONTAL_ALIGNMENT_LEFT, 56, PixFont.SIZE, Pal.TEXT if not taken.has(id) else Pal.GLOW)
+		# the name fits the card: one line if it can, otherwise two
+		var lines: Array = Art.wrap(str(it.name), 56)
+		var y0 := 18.0 if lines.size() == 1 else 10.0
+		for li in mini(lines.size(), 2):
+			var ln: String = lines[li]
+			d.draw_string(Art.font, p + Vector2(-Art.text_width(ln) / 2.0, y0 + li * 8), ln, HORIZONTAL_ALIGNMENT_LEFT, -1, PixFont.SIZE, Pal.TEXT if not taken.has(id) else Pal.GLOW)
 		for w in int(it.weight):
 			d.draw_rect(Rect2(p + Vector2(18 - w * 5, -19), Vector2(4, 4)), Pal.BRASS)
 		if i == sel:
@@ -121,7 +125,13 @@ func _draw_game(d: Node2D) -> void:
 	d.draw_rect(Rect2(bx + Vector2(-5, -18), Vector2(10, 5)), Pal.LEATHER)
 	bar(d, Vector2(250, 168), 60, 6, float(_weight()) / capacity, Pal.BRASS if _weight() < capacity else Pal.GLOW)
 	var sel_it := Data.item(items[sel])
-	d.draw_string(Art.font, Vector2(30, 172), str(sel_it.desc), HORIZONTAL_ALIGNMENT_LEFT, 210, PixFont.SIZE, Pal.CREAM)
+	# the description wraps onto two lines beside the bag instead of being cut off
+	var dl: Array = Art.wrap(str(sel_it.desc), 212)
+	if dl.size() > 2:
+		push_warning("Loot description overflows two lines: " + str(items[sel]))
+	var dy := 172.0 - (mini(dl.size(), 2) - 1) * 9.0
+	for li in mini(dl.size(), 2):
+		d.draw_string(Art.font, Vector2(30, dy + li * 9), str(dl[li]), HORIZONTAL_ALIGNMENT_LEFT, -1, PixFont.SIZE, Pal.CREAM)
 
 
 func _draw_item(d: Node2D, id: String, p: Vector2) -> void:

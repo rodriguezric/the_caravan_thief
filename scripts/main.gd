@@ -485,11 +485,18 @@ func toast_achievement(a: Dictionary) -> void:
 		_show_toasts()
 
 
+func _toasts_held() -> bool:
+	## Toasts wait while something owns the top of the screen: an ending card
+	## or results (hold_toasts), or a battle, whose turn order, help line and
+	## objective live up there. Unlocks from a fight show once it's over.
+	return hold_toasts or (story != null and story.current_battle() != null)
+
+
 func _show_toasts() -> void:
 	## A gold card slides in at the top right; queued so they never overlap.
 	_toasting = true
 	while not _toasts.is_empty():
-		while hold_toasts:
+		while _toasts_held():
 			await get_tree().process_frame
 		var a: Dictionary = _toasts.pop_front()
 		var box := Art.make_box("gold_box")
@@ -517,7 +524,7 @@ func _show_toasts() -> void:
 		tw.tween_property(box, "position:x", 330.0, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 		# a hold that starts mid-toast (an ending card coming up) tucks this one
 		# away at once and shows it again from the start once the hold lifts
-		while tw.is_running() and not hold_toasts:
+		while tw.is_running() and not _toasts_held():
 			await get_tree().process_frame
 		if tw.is_running():
 			tw.kill()

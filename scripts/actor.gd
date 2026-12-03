@@ -260,12 +260,27 @@ func _set_lift(v: float) -> void:
 func jump_back(dist: float = 10.0) -> void:
 	## Startled: a hop backwards, away from where they're facing.
 	var away: Vector2 = -DIRS[dir] * dist
+	# on a field map, the hop stops short of a wall rather than landing in it
+	var w := _world()
+	if w:
+		while away.length() > 0.5 and w._solid_corners(position + away) > 0:
+			away = away.move_toward(Vector2.ZERO, 1.0)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(self, "position", position + away, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_method(_set_lift, 0.0, 5.0, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_method(_set_lift, 5.0, 0.0, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await tw.finished
 	land()
+
+
+func _world() -> World:
+	## The field map this actor stands on, if any (cinema vignettes have none).
+	var n := get_parent()
+	while n:
+		if n is World:
+			return n
+		n = n.get_parent()
+	return null
 
 
 func lunge(dist: float = 6.0) -> void:

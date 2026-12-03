@@ -1,5 +1,20 @@
 # Patch Notes
 
+## 2026-12-03 18:43 EST — `bugfix_player_spawns_inside_wall` (v0.11.8)
+
+Rook no longer ends up inside walls and snaps a tile.
+
+- In the Factor's wagon (S3), Rook's startled hop away from the hunter's hook
+  landed him inside the wagon's back wall, and the field watchdog then
+  snapped him a tile over. A startled hop (`jump_back`) on a field map now
+  stops short of any wall.
+- The S1 autoplay step that overhears Ollo placed Rook on the sacks at the
+  Saltway instead of the listening spot beside them; it now uses the same
+  tile as the listen event.
+- `scripts/actor.gd`: `jump_back()` shortens the hop against solid tiles; new
+  `_world()`. `scripts/story/story_act1.gd`: S1 autoplay "ollo" tile
+  (18,6) -> (18,5).
+
 ## 2026-12-03 18:38 EST — `bugfix_battle_results_suspicion_total` (v0.11.7)
 
 The results card shows one summed Suspicion line instead of one per blade art.

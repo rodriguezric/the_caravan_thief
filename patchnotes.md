@@ -1,5 +1,16 @@
 # Patch Notes
 
+## 2026-12-03 18:38 EST — `bugfix_battle_results_suspicion_total` (v0.11.7)
+
+The results card shows one summed Suspicion line instead of one per blade art.
+
+- A sword-heavy fight used to stack "Suspicion +1" / "Suspicion +2" once for
+  every blade art, filling the card and pushing lines like "The Factor was
+  spared." off the bottom. Repeated "<name> +N" changes now add up into one
+  line ("Suspicion +6"), so the rest of the card fits again.
+- `scripts/battle/battle_results.gd`: new static `merge_changes()`, used when
+  the card lists the battle's changes.
+
 ## 2026-12-03 18:37 EST — `bugfix_achievement_toast_covers_battle_objective` (v0.11.6)
 
 Achievement toasts wait until a battle is over instead of covering its objective.

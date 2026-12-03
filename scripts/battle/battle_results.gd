@@ -29,7 +29,7 @@ func _ready() -> void:
 			kind = "glow_box"
 	var note_lines: Array = Art.wrap(str(s.note), 220) if str(s.note) != "" else []
 	var extra := []
-	for c in s.get("changes", []):
+	for c in merge_changes(s.get("changes", [])):
 		extra.append([str(c), Pal.OMEN.lerp(Pal.WHITE, 0.35)])
 	for l in s.get("loot", []):
 		extra.append(["Got: " + str(l), Pal.GLOW])
@@ -91,6 +91,30 @@ func _ready() -> void:
 	keys.position = Vector2(224 - Art.text_width("Z continue"), h - 14)
 	keys.visible = false
 	panel.add_child(keys)
+
+
+static func merge_changes(changes: Array) -> Array:
+	## "Suspicion +1" said once per blade art becomes one summed line
+	## ("Suspicion +8"), in the order each name first appeared. Lines that
+	## aren't "<name> +N" / "<name> -N" pass through as they are.
+	var re := RegEx.create_from_string("^(.*\\S)\\s+([+-]\\d+)$")
+	var out := []
+	var totals := {}
+	for c in changes:
+		var m := re.search(str(c))
+		if m == null:
+			out.append(str(c))
+			continue
+		var key := m.get_string(1)
+		if not totals.has(key):
+			totals[key] = 0
+			out.append(key)
+		totals[key] += int(m.get_string(2))
+	for i in out.size():
+		if totals.has(out[i]):
+			var n: int = totals[out[i]]
+			out[i] = "%s %s%d" % [out[i], "+" if n >= 0 else "", n]
+	return out
 
 
 func _enter_tree() -> void:

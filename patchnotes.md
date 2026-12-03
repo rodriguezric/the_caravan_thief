@@ -1,5 +1,16 @@
 # Patch Notes
 
+## 2026-12-03 18:35 EST — `bugfix_battle_status_words_over_help_line` (v0.11.5)
+
+Status words and numbers in battle no longer pop up on top of the help line.
+
+- PINNED, EXPOSED, MARKED, SHOTS and damage numbers over a fighter standing
+  high on the stage used to rise straight onto the one-line help bar and
+  cover the action name. They now start low enough that even the top of
+  their hop stays below it.
+- `scripts/battle/battle.gd`: `popup()` clamps its start height; new
+  `HELP_BOTTOM`.
+
 ## 2026-12-03 18:34 EST — `bugfix_loot_names_and_desc_clipped` (v0.11.4)
 
 Loot cards show their whole names, and descriptions are no longer cut off.

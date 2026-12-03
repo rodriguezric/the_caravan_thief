@@ -1272,11 +1272,19 @@ func punch(p: Vector2, amt: float = 0.05, t_: float = 0.22) -> void:
 		stage.position = p - p * z, 1.0 + amt, 1.0, t_).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
+## The bottom edge of the one-line help box; popups stay below it.
+const HELP_BOTTOM := 37.0
+
+
 func popup(text: String, pos: Vector2, c: Color, big: bool = false) -> void:
 	## Damage numbers pop out big, bounce once, and fade.
 	var s := Sprite2D.new()
 	s.texture = Art.number(text, c, big)
 	s.position = pos.round() + Vector2(randf_range(-4, 4), 0)
+	# never rise onto the help line (bottom at y 37): even at the top of its
+	# hop the word stays below it
+	var half := s.texture.get_height() / 2.0 if s.texture else 4.0
+	s.position.y = maxf(s.position.y, HELP_BOTTOM + 2.0 + 14.0 + half * 1.5)
 	s.z_index = 45
 	s.scale = Vector2(0.4, 0.4)
 	add_child(s)

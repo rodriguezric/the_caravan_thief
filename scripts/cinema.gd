@@ -27,6 +27,9 @@ var back: ColorRect
 ## the vignette stay visible above it), as the field camera does.
 var view: Control
 var lift := 0.0
+## How far the view lifts for the dialog box (lower it when something near
+## the top of the picture has to stay in shot).
+var max_lift := 30.0
 var actors: Node2D
 var front: Node2D
 var drawer: Node2D
@@ -237,7 +240,7 @@ func _covered() -> bool:
 
 func _process(delta: float) -> void:
 	t += delta
-	var want := 30.0 if Game.main.dialog.visible and not letterbox_on() else 0.0
+	var want := max_lift if Game.main.dialog.visible and not letterbox_on() else 0.0
 	lift = want if Game.reduced_motion() else move_toward(lift, want, delta * 110.0)
 	view.position.y = -round(lift)
 	if anim_bg != "":

@@ -1,5 +1,29 @@
 # Patch Notes
 
+## 2026-12-03 18:55 EST — `bugfix_scene_entrances_and_exits` (v0.11.10)
+
+Nobody pops into or out of view any more: arrivals walk in, departures walk out.
+
+- Mara comes up the road and in through the Rookery's gate instead of
+  appearing beside it; the Factor walks up to the Shrine from the south road
+  and back down it instead of appearing and vanishing on the path; at Kesh
+  Crossing the ox cart rolls in from the west edge and across the square
+  (the Factor slips away behind it, as the narration says) and on out of
+  the square, instead of appearing mid-square and vanishing later.
+- The bridge hunters' vault over the rail now fades them in across the whole
+  vault, not in a blink.
+- New story helpers `enter()` / `leave()` (from a door: fade in the doorway
+  and step out; from anywhere else: start just beyond the camera's view and
+  walk in) per godot-jrpg-style v1.4.0 / jrpg_art_style entrances.md.
+- New pop audit: `spawn()`, `hide()`, `show()` and `remove_npc()` warn
+  ("... in plain view") when they happen to someone the camera can see on a
+  visible field. Both full routes now run with no such warnings.
+- `scripts/story/story.gd`: `enter()`, `leave()`, `_offstage()`, audited
+  `spawn()`/`hide()`/`show()` (`fade_in` option). `scripts/world.gd`:
+  `view_rect()`, `door_at()`, `field_showing()`, `in_view()`, `audit_pop()`.
+  `scripts/story/story_act2.gd`: `_s4` Mara, `_s5_factor()`, `_s7_factor()`.
+  `scripts/story/story_act3.gd`: bridge ambush vault.
+
 ## 2026-12-03 18:55 EST — `master` (v0.11.9)
 
 Nobody pops into or out of view any more: arrivals walk in, departures walk out.

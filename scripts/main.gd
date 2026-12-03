@@ -154,6 +154,7 @@ func _setup_input() -> void:
 
 
 func _process(delta: float) -> void:
+	_place_notes(delta)
 	if shake_t > 0.0 and Game.shake_on():
 		shake_t -= delta
 		var a := int(ceilf(shake_amt * minf(1.0, shake_t * 4.0)))
@@ -439,9 +440,26 @@ func lore_note(id: String) -> void:
 	Sfx.play("chime" if id != "clue" else "jingle", 0.9, -10.0)
 
 
+func _notes_x() -> float:
+	## The stack of notes sits top left, unless a dialog portrait is up on the
+	## left: then it moves just right of the portrait frame, so no note ever
+	## slides under it.
+	var pf: Control = dialog.pframe
+	if dialog.visible and pf.visible and pf.position.x < 160.0:
+		return pf.position.x + pf.size.x + 4.0
+	return 6.0
+
+
+func _place_notes(delta: float) -> void:
+	if notes.get_child_count() == 0:
+		notes.position.x = _notes_x()
+		return
+	notes.position.x = move_toward(notes.position.x, _notes_x(), delta * 600.0)
+
+
 func _note(text: String, c: Color, box: String) -> void:
 	# in battle the top of the screen belongs to the turn order and help line
-	notes.position = Vector2(6, 40) if story.current_battle() != null else Vector2(6, 22)
+	notes.position = Vector2(_notes_x(), 40 if story.current_battle() != null else 22)
 	var b := Art.make_box(box)
 	b.custom_minimum_size = Vector2(Art.text_width(text) + 12, 14)
 	var l := Art.label(text, c)

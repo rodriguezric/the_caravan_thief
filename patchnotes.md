@@ -1,5 +1,17 @@
 # Patch Notes
 
+## 2026-12-03 18:31 EST — `bugfix_stat_notes_behind_portrait` (v0.11.2)
+
+Stat and lore notes no longer slide under the dialog portrait.
+
+- When a speaker's portrait is up on the left, the stack of notes ("FEN'S
+  TRUST ++", "LOYALTY +", "YOU REFUSED THE BLADE"...) sits just to the right
+  of the portrait frame instead of behind it, and glides back to the corner
+  when the portrait goes away. With a right-side portrait or none, nothing
+  changes.
+- `scripts/main.gd`: new `_notes_x()` / `_place_notes()` (called from
+  `_process`); `_note()` places the stack with them.
+
 ## 2026-12-03 18:29 EST — `bugfix_s9_factor_missing_from_far_cliff` (v0.11.1)
 
 The Factor is now actually on the far cliff when S9's narration says he watches from it.

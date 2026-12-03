@@ -1,5 +1,17 @@
 # Patch Notes
 
+## 2026-12-03 18:34 EST — `bugfix_loot_names_and_desc_clipped` (v0.11.4)
+
+Loot cards show their whole names, and descriptions are no longer cut off.
+
+- In the loot grab, a name too long for its card ("Bolt of Dyed Silk")
+  now wraps onto a second line, centred, instead of being chopped to
+  "Bolt of Dyed".
+- The description under the cards wraps onto two lines beside the bag
+  instead of stopping mid-word ("...in case anyon"). A debug warning fires
+  if one ever needs three.
+- `scripts/minigames/mg_loot.gd`: `_draw_game()`.
+
 ## 2026-12-03 18:33 EST — `bugfix_dialog_name_tag_before_box` (v0.11.3)
 
 The speaker's name tag and portrait no longer show up before the dialog box does.

@@ -1,5 +1,19 @@
 # Patch Notes
 
+## 2026-12-03 18:29 EST — `bugfix_s9_factor_missing_from_far_cliff` (v0.11.1)
+
+The Factor is now actually on the far cliff when S9's narration says he watches from it.
+
+- After the crew make it across Gorge Bridge (the "protect" ending of S9),
+  the Factor walks along the far canyon rim from the edge of the shot, small
+  with distance. When the narration says he watches, the crew turn to look
+  back at him, he raises a hand, then turns and walks back the way he came.
+- The close bridge shot now lifts less while the narration box is up, so
+  both the rim and the crew on the deck stay in view.
+- `scripts/story/story_act3.gd`: `_s9_after()` protect branch, new `_rim()`
+  / `_rim_path()`. `scripts/cinema.gd`: new `max_lift` (default 30, as
+  before).
+
 ## 2026-12-03 18:15 EST — `feature_dosha_shop_items_window` (v0.11.0)
 
 Dosha's stall is now a proper shop window instead of a list of text lines.

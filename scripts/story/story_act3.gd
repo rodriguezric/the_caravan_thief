@@ -265,6 +265,23 @@ func _deck(x: float) -> float:
 	return ArtCine._bridge_deck_y(x, 0) + 3.0
 
 
+func _rim(x: float) -> float:
+	## Where feet go on the far canyon rim in bridge_near (the top of its far
+	## wall, same curve as ArtCine.bridge_near).
+	return 34.0 + sin(x * 0.03) * 6.0 + sin(x * 0.11 + 2.0) * 2.0 + 1.0
+
+
+func _rim_path(from_x: float, to_x: float) -> Array:
+	var pts := []
+	var step := 12.0 if to_x > from_x else -12.0
+	var x := from_x + step
+	while (step > 0 and x < to_x) or (step < 0 and x > to_x):
+		pts.append(Vector2(x, _rim(x)))
+		x += step
+	pts.append(Vector2(to_x, _rim(to_x)))
+	return pts
+
+
 func _s9_after(res: Dictionary) -> void:
 	match str(Game.fval("bridge", "")):
 		"protect":
@@ -289,19 +306,36 @@ func _s9_after(res: Dictionary) -> void:
 					pts.append(Vector2(x, _deck(float(x))))
 				pts.append(Vector2(end_x, _deck(end_x)))
 				a.walk_to(pts, 110.0)
+			# the Factor, small with distance, walks along the far rim from
+			# beyond the edge of the shot to watch them reach the rock
+			# lift the view only as far as keeps both the rim and the deck in shot
+			c.max_lift = 14.0
+			var fac := c.person("factor", Vector2(-16, _rim(-16.0)), 2, "", "walk", 1.0)
+			fac.modulate = Color(0.86, 0.86, 0.92)
+			fac.walk_to(_rim_path(-16.0, 54.0), 30.0)
 			await s.wait(3.6)
 			for a in c.actors.get_children():
-				if a is Actor:
+				if a is Actor and a != fac:
 					a.set_pose("walk")
 					a.face(3)
+			fac.face(0)
 			if Game.flag("bracken_dead") or Game.flag("wick_dead"):
 				await s.narrate("Not everyone makes the far side. The canyon takes its share, the way it always has.")
 			else:
 				await s.narrate("All of them. Every one. %s: off the planks and onto the rock, as the hunters fall back into the wind." % _roll_call(people))
 				for a in c.actors.get_children():
-					if a is Actor:
+					if a is Actor and a != fac:
 						a.hop(6.0)
+			for a in c.actors.get_children():
+				if a is Actor and a != fac:
+					a.face(1)
+			fac.set_pose("wave")
 			await s.narrate("Behind them, the Factor watches from the far cliff. He raises a hand, politely, and turns away.")
+			if is_instance_valid(fac):
+				fac.set_pose("walk")
+				fac.face(3)
+				fac.walk_to(_rim_path(fac.position.x, -16.0), 30.0)
+			await s.wait(0.6)
 			await c.close(0.6)
 		"payroll":
 			var c := await s.cine("bridge_near", 0.5)

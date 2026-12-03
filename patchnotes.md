@@ -1,5 +1,19 @@
 # Patch Notes
 
+## 2026-12-03 18:33 EST — `bugfix_dialog_name_tag_before_box` (v0.11.3)
+
+The speaker's name tag and portrait no longer show up before the dialog box does.
+
+- The name tag now rides on the top edge of the dialog box, so it slides up
+  with the box instead of hanging in mid-air while the box is still below
+  the screen.
+- The first portrait of a conversation waits for the box to finish sliding
+  in before it fades and slides into place, so a face never sits alone over
+  the picture, a battle or a dark screen.
+- `scripts/dialog.gd`: `_process()` keeps `name_box` at the box's top edge;
+  `_set_portrait()` delays the slide-in while the box is still rising;
+  `_prepare()` places the tag from the box position.
+
 ## 2026-12-03 18:31 EST — `bugfix_stat_notes_behind_portrait` (v0.11.2)
 
 Stat and lore notes no longer slide under the dialog portrait.

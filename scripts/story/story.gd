@@ -370,15 +370,19 @@ func wait(t: float) -> void:
 
 
 func hide(id: String) -> void:
+	## Only for someone out of sight; anyone the camera can see goes with leave().
 	var act := a(id)
 	if act:
+		w.audit_pop(act, "hidden")
 		act.visible = false
 
 
 func show(id: String) -> void:
+	## Only for someone out of sight; arrivals in view come with enter().
 	var act := a(id)
 	if act:
 		act.visible = true
+		w.audit_pop(act, "shown")
 
 
 func place(id: String, tile: Vector2i, d: int = -1, p: String = "") -> void:
@@ -394,9 +398,111 @@ func place(id: String, tile: Vector2i, d: int = -1, p: String = "") -> void:
 
 
 func spawn(who: String, tile: Vector2i, d: int = 0, extra: Dictionary = {}) -> Actor:
+	## Adds someone out of sight (under a fade, a vignette, a battle, or off
+	## camera). Anyone arriving where the camera can see comes with enter().
 	var n := {"who": who, "tile": tile, "dir": d}
 	n.merge(extra, true)
-	return w.add_npc(n)
+	var act := w.add_npc(n)
+	# fade_in: the caller brings them into sight itself (a vault, a rise)
+	if extra.get("fade_in", false):
+		act.modulate.a = 0.0
+	w.audit_pop(act, "spawned")
+	return act
+
+
+# --------------------------------------------------------------- entrances --
+## Nobody pops into view. Whoever is simply there when a scene opens goes in
+## the map's npcs (or a vignette's cast) and fades in with the picture. Anyone
+## who arrives later walks in with enter(): through a door they fade into view
+## standing in the dark doorway, then step out; from anywhere else they start
+## just beyond what the camera shows and walk on. leave() is the same in
+## reverse. (Ported from Brothers in Shadow; godot-jrpg-style 7b.)
+
+const DOOR_FADE := 0.35
+
+
+func enter(who: String, from: Vector2i, path: Array, d: int = -1, extra: Dictionary = {}, speed: float = 48.0) -> Actor:
+	## Brings who into the scene from tile `from` (a door tile, or the edge
+	## they come from) and walks them along path (tiles or world points).
+	## Await it to wait for them to arrive; call it without await to let them
+	## walk in while the scene goes on (then use a(id)).
+	if w == null or not is_instance_valid(w):
+		return null
+	var n := {"who": who, "tile": from, "dir": 0}
+	n.merge(extra, true)
+	var act := w.add_npc(n)
+	var pts := []
+	for t in path:
+		pts.append(w.tile_center(t) if t is Vector2i else t)
+	var door := w.door_at(from)
+	if door.has_area():
+		# appear inside the dark opening, facing out, then step down off the sill
+		var x := door.get_center().x
+		act.position = Vector2(x, door.end.y - 1.0)
+		act.face(0)
+		act.modulate.a = 0.0
+		sfx("door", 1.0, -14.0)
+		await act.fade(1.0, DOOR_FADE)
+		pts.push_front(Vector2(x, door.end.y + 12.0))
+	else:
+		act.position = _offstage(w.tile_center(from))
+	if is_instance_valid(act) and not pts.is_empty():
+		await act.walk_to(pts, speed)
+	if is_instance_valid(act):
+		if d >= 0:
+			act.face(d)
+		if extra.has("end_pose"):
+			act.set_pose(extra.end_pose)
+	return act
+
+
+func leave(id: String, path: Array, speed: float = 48.0) -> void:
+	## Walks id along path and out of the scene: if the last tile is a door
+	## they step into the doorway and fade out; otherwise they carry on past
+	## the camera's edge. Either way they're removed from the map.
+	var act := a(id)
+	if act == null:
+		return
+	var pts := []
+	for t in path:
+		pts.append(w.tile_center(t) if t is Vector2i else t)
+	var last: Variant = path.back() if not path.is_empty() else null
+	var door := w.door_at(last) if last is Vector2i else Rect2()
+	if door.has_area():
+		var x := door.get_center().x
+		pts.pop_back()
+		pts.append(Vector2(x, door.end.y + 12.0))
+		pts.append(Vector2(x, door.end.y - 1.0))
+		if not await act.walk_to(pts, speed) or not is_instance_valid(act):
+			return
+		sfx("door", 0.9, -14.0)
+		await act.fade(0.0, DOOR_FADE)
+	else:
+		pts.append(_offstage(pts.back() if not pts.is_empty() else act.position))
+		if not await act.walk_to(pts, speed) or not is_instance_valid(act):
+			return
+	if w != null and is_instance_valid(w) and w.by_id.has(id):
+		act.visible = false
+		w.remove_npc(id)
+
+
+func _offstage(p: Vector2) -> Vector2:
+	## A spot beyond the camera's view near p: straight out past the view
+	## edge that p is closest to (or already beyond), so whoever walks from
+	## there comes into the picture from that side.
+	var view := w.view_rect()
+	var dists := [p.x - view.position.x, view.end.x - p.x, p.y - view.position.y, view.end.y - p.y]
+	var dirs := [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
+	var best := 0
+	for i in 4:
+		if float(dists[i]) < float(dists[best]):
+			best = i
+	var dir: Vector2 = dirs[best]
+	# the whole sprite (about 24 wide, 36 tall above the feet) must be outside
+	var q := p
+	while Rect2(q + Vector2(-12, -36), Vector2(24, 40)).intersects(view):
+		q += dir * float(World.TILE)
+	return q
 
 
 func music(name: String, fade: float = 1.0) -> void:

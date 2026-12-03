@@ -279,9 +279,65 @@ func add_npc(n: Dictionary) -> Actor:
 	return a
 
 
+func view_rect() -> Rect2:
+	## What the camera shows right now, in world pixels.
+	var size := Vector2(320, 180) / cam.zoom
+	return Rect2(cam.get_screen_center_position() - size / 2.0, size)
+
+
+func door_at(t: Vector2i) -> Rect2:
+	## The doorway a "D" tile belongs to (the whole run of D tiles side by
+	## side, so a two-tile door is one opening), as a world rect from the top
+	## of the wall face down to its foot. Empty when t isn't a door.
+	if t.x < 0 or t.y < 0 or t.x >= tw or t.y >= th or (def.rows[t.y] as String)[t.x] != "D":
+		return Rect2()
+	var row: String = def.rows[t.y]
+	var x0 := t.x
+	while x0 > 0 and row[x0 - 1] == "D":
+		x0 -= 1
+	var x1 := t.x
+	while x1 < tw - 1 and row[x1 + 1] == "D":
+		x1 += 1
+	# the face is two tiles tall and ends on the last wall row below the door
+	var y1 := t.y
+	while y1 + 1 < th and ArtTiles.is_wall((def.rows[y1 + 1] as String)[x0]):
+		y1 += 1
+	return Rect2(x0 * TILE, (y1 - 1) * TILE, (x1 - x0 + 1) * TILE, 2 * TILE)
+
+
+func field_showing() -> bool:
+	## Whether the player can see the field right now: not under a fade, a
+	## vignette or a battle.
+	var mn = Game.main
+	if mn == null or not is_visible_in_tree():
+		return false
+	if mn.fade_rect.color.a > 0.5:
+		return false
+	for c in mn.cine_layer.get_children():
+		if c is CanvasItem and c.visible and c.modulate.a > 0.5 and not c.is_queued_for_deletion():
+			return false
+	for c in mn.battle_layer.get_children():
+		if not c.is_queued_for_deletion():
+			return false
+	return true
+
+
+func in_view(p: Vector2) -> bool:
+	## Whether any of a character standing at p would be seen.
+	return field_showing() and Rect2(p + Vector2(-12, -36), Vector2(24, 40)).intersects(view_rect())
+
+
+func audit_pop(a: Node2D, what: String) -> void:
+	## Nobody pops into or out of view (godot-jrpg-style: entrances): a
+	## spawn, hide or removal of someone the camera can see is a bug.
+	if a and a.visible and a.modulate.a > 0.1 and in_view(a.position):
+		push_warning("World %s: %s %s at %s in plain view" % [def.get("id", "?"), str(a.info.get("id", a.info.get("who", "?"))) if a is Actor else a.name, what, a.position])
+
+
 func remove_npc(id: String) -> void:
 	if by_id.has(id):
 		var a: Actor = by_id[id]
+		audit_pop(a, "removed")
 		npcs.erase(a)
 		by_id.erase(id)
 		for g in guards:

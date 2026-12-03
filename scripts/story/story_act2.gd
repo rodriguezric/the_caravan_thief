@@ -240,8 +240,8 @@ func _s4_mara() -> void:
 	await s.say("bracken", "Someone at the gate.", "angry")
 	s.a("bracken").gesture("ready", 1.5)
 	await s.walk("player", [Vector2i(11, 8)], 60.0)
-	var mara := s.spawn("mara", Vector2i(10, 12), 1)
-	await s.walk("mara", [Vector2i(10, 10), Vector2i(10, 9)], 40.0)
+	# she comes up the road and in through the gap in the wall
+	var mara := await s.enter("mara", Vector2i(10, 12), [Vector2i(10, 10), Vector2i(10, 9)], 1, {}, 40.0)
 	s.face("player", 3)
 	s.face_to("mara", "player")
 	Game.set_flag("met_mara")
@@ -722,13 +722,19 @@ func _s5_factor() -> void:
 	f.gesture("wave", 1.2)
 	s.omen_pulse()
 	await s.say("blade", "He knows me. He kept me for a long time. Do not let him keep me again.")
-	var cart := s.spawn("ox", Vector2i(22, 9), 2)
-	await s.walk("ox", [Vector2i(33, 9)], 50.0)
+	# a cart comes in from the west and rolls across between them; the moment
+	# it covers him, he's gone, and it carries on out of the square
+	var cart := await s.enter("ox", Vector2i(22, 9), [], 2)
+	s.leave("ox", [Vector2i(33, 9)], 50.0)
+	while is_instance_valid(cart) and cart.position.x < f.position.x - 4.0:
+		await s.m.get_tree().process_frame
+	f.modulate.a = 0.0
 	s.w.remove_npc("factor")
+	while s.w.by_id.has("ox"):
+		await s.m.get_tree().process_frame
 	await s.wait(0.2)
 	await s.narrate("A cart rolls between them. When it's passed, he's gone. Only the apple core, set neatly on the edge of the well.")
 	await s.pan_back(0.6)
-	s.w.remove_npc("ox")
 	await s.say("fen", "Out. All of you. Now.", "angry")
 
 
@@ -1096,8 +1102,8 @@ func _s7_factor() -> void:
 	s.sfx("caw", 1.0, -4.0)
 	s.a("crow").emote("!")
 	await s.wait(0.4)
-	var f := s.spawn("factor", Vector2i(12, 12), 1)
-	await s.walk("factor", [Vector2i(12, 9), Vector2i(12, 7)], 22.0)
+	# up the road from the south, unhurried
+	var f := await s.enter("factor", Vector2i(12, 12), [Vector2i(12, 9), Vector2i(12, 7)], 1, {}, 22.0)
 	for id in ["bracken", "fen"]:
 		var a := s.a(id)
 		if a:
@@ -1162,8 +1168,7 @@ func _s7_factor() -> void:
 	if s.a("factor"):
 		f.set_pose("walk")
 		await s.say("factor", "One more thing, free. Ask Old Fen what he'd pay to keep you all alive. He's been doing the sum all week.", "")
-		await s.walk("factor", [Vector2i(12, 12)], 26.0)
-		s.w.remove_npc("factor")
+		await s.leave("factor", [Vector2i(12, 12)], 26.0)
 	if Game.lore_count() >= 3:
 		Game.set_pflag("lore_all")
 	await s.say("fen", "...We move. Now. And nobody asks me anything until we're home.", "worried")

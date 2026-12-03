@@ -101,13 +101,13 @@ func scene_s9() -> Variant:
 	var lands := [Vector2i(8, 6), Vector2i(15, 7), Vector2i(17, 6)]
 	for k in 3:
 		var from_north: bool = lands[k].y == 6
-		var h := s.spawn("hunter", lands[k], 0 if from_north else 1)
+		# not a pop: they rise into sight from the drop as they vault the rail
+		var h := s.spawn("hunter", lands[k], 0 if from_north else 1, {"fade_in": true})
 		var land := h.position
 		h.position = land + Vector2(0, -16.0 if from_north else 16.0)
-		h.modulate.a = 0.0
 		var tw := h.create_tween()
 		tw.tween_property(h, "position", land, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(h, "modulate:a", 1.0, 0.12)
+		tw.parallel().tween_property(h, "modulate:a", 1.0, 0.22)
 		h.hop(10.0)
 		s.sfx("whiff", 1.0 + k * 0.1, -6.0)
 		await s.wait(0.18)

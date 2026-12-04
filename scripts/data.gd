@@ -90,7 +90,7 @@ const SUPPLIES := {
 	"bread": {"name": "Road Bread", "desc": "Hard as a brick. Restores 18 HP.", "heal": 18, "target": "ally"},
 	"salve": {"name": "Herb Salve", "desc": "Mara's recipe. Restores 40 HP.", "heal": 40, "target": "ally"},
 	"tonic": {"name": "Bitter Tonic", "desc": "Tastes of tree bark. Restores 12 TP.", "tp": 12, "target": "ally"},
-	"smoke": {"name": "Smoke Pellet", "desc": "A cloud to vanish into. The whole party is much harder to hit for a turn.", "smoke": true, "target": "party"},
+	"smoke": {"name": "Smoke Pellet", "help": "A cloud to vanish into. The crew is much harder to hit for a turn.", "desc": "A cloud to vanish into. The whole party is much harder to hit for a turn.", "smoke": true, "target": "party"},
 	"sand": {"name": "Pouch of Grit", "desc": "Thrown in the eyes. The target loses its next action.", "stun": 1, "target": "enemy"},
 }
 

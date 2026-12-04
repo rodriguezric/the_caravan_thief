@@ -1,5 +1,24 @@
 # Patch Notes
 
+## 2026-12-03 19:11 EST — `bugfix_battle_help_line_setter` (v0.11.12)
+
+Every line on the battle help bar now fits; nothing is cut off mid-word.
+
+- The Factor's moves ("...Someone's strength leav"), several skill and blade
+  art descriptions, Foreknowledge and Smoke were too long for the one-line
+  help bar and got clipped. They now have terse help lines of their own; the
+  full descriptions are kept for everywhere else.
+- Foreknowledge's summary of what every foe will do now picks the longest
+  form that fits (names, moves and targets; then moves and targets; then
+  just moves) instead of running off the bar with three foes.
+- All help-bar text goes through one setter, `_help()`, which warns "help
+  overflows" in debug builds. New `CT_TEST=help` measures every line the bar
+  can show, templates filled with the longest names: 69 lines, 0 overflow.
+- `scripts/battle/battle.gd`: `_help()`, `help_fits()`, `sub_help()`,
+  `foresight_line()`, `help_samples()`, `COMMAND_HELP`, `HELP_W`; enemy move
+  messages use a move's `help`. `scripts/battle/battle_defs.gd`,
+  `scripts/data.gd`: `help` keys. `tools/autotest.gd`: `help` scenario.
+
 ## 2026-12-03 19:07 EST — `bugfix_battle_target_tap_nearest_centre` (v0.11.11)
 
 Tapping a foe in battle picks that foe, even when it stands close to another.

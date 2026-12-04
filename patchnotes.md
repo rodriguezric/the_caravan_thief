@@ -1,5 +1,19 @@
 # Patch Notes
 
+## 2026-12-03 19:14 EST — `bugfix_foes_leave_no_trace` (v0.11.13)
+
+A foe that's out of the fight leaves no trace on the field.
+
+- A beaten-but-spared foe (the Factor, Mara, Old Fen) used to stay kneeling
+  on the field for the rest of the fight; they now take their kneel beat and
+  then fade away. Struck-down foes fade out completely (they were only made
+  transparent before), bolting beasts are hidden once off-screen, and any
+  intent mark over a foe goes with them.
+- Every enemy exit (struck down, kneel, bolt, removed by the story) ends in
+  one `vanish(u)` helper.
+- `scripts/battle/battle.gd`: new `vanish()`; `knock_out()` and `remove()`
+  use it; `_update_intent_marks()` skips hidden foes.
+
 ## 2026-12-03 19:11 EST — `bugfix_battle_help_line_setter` (v0.11.12)
 
 Every line on the battle help bar now fits; nothing is cut off mid-word.

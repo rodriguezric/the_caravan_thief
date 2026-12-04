@@ -382,7 +382,7 @@ var _marks := {}
 func _update_intent_marks() -> void:
 	## Intent icons hover over enemies whose next move is known.
 	for e: BattleUnit in enemies:
-		var show: bool = e.alive and not e.intent.is_empty() and (foreknown or e.intent.get("telegraph", false)) and phase != "results"
+		var show: bool = e.alive and e.visible and not e.intent.is_empty() and (foreknown or e.intent.get("telegraph", false)) and phase != "results"
 		var m: Sprite2D = _marks.get(e.id, null)
 		if show and m == null:
 			m = Sprite2D.new()
@@ -1408,6 +1408,19 @@ func popup(text: String, pos: Vector2, c: Color, big: bool = false) -> void:
 	tw.tween_callback(s.queue_free)
 
 
+func vanish(u: BattleUnit, t: float = 0.5) -> void:
+	## Every way a fighter leaves the fight ends here, so nothing of them
+	## stays on the field: body and shadow fade out together (they're the
+	## unit's children), their intent mark goes, and the unit is hidden.
+	var m: Sprite2D = _marks.get(u.id, null)
+	if m:
+		m.visible = false
+	if u.visible and u.modulate.a > 0.0 and t > 0.0:
+		await create_tween().tween_property(u, "modulate:a", 0.0, t).finished
+	u.visible = false
+	u.modulate.a = 0.0
+
+
 func knock_out(u: BattleUnit) -> void:
 	u.alive = u.data.get("nonlethal", false) and u.side == "enemy"
 	match u.data.get("ko", "down") if u.side == "enemy" else "down":
@@ -1421,7 +1434,7 @@ func knock_out(u: BattleUnit) -> void:
 			u.scale.x = -1.0
 			await wait(0.3)
 			await msg("%s bolts!" % u.uname, 0.2)
-			u.visible = false
+			await vanish(u, 0.1)
 		"kneel":
 			# beaten but alive: they go down on one knee and stay there
 			u.down = true
@@ -1433,6 +1446,8 @@ func knock_out(u: BattleUnit) -> void:
 			if not spared.has(u.uname):
 				spared.append(u.uname)
 			await msg(u.data.get("ko_text", "%s drops to one knee." % u.uname), 0.6)
+			# the kneel is the beat; then they're out of the fight, and gone
+			await vanish(u, 0.5)
 		_:
 			u.alive = false
 			u.down = true
@@ -1442,9 +1457,11 @@ func knock_out(u: BattleUnit) -> void:
 			fx.burst(u.position, 10, [Pal.SAND, Pal.CREAM], Vector2(20, 60), Vector2(0.2, 0.5), {"up": 10.0})
 			if u.side == "enemy":
 				await msg(u.data.get("ko_text", "%s goes down." % u.uname), 0.4)
-				var tw := create_tween()
-				tw.tween_interval(0.4)
-				tw.tween_property(u, "modulate:a", 0.0, 0.5)
+				var later := func() -> void:
+					await wait(0.4)
+					if is_instance_valid(u):
+						await vanish(u, 0.5)
+				later.call()
 			else:
 				u.set_mood("closed")
 				await msg("%s is down!" % u.uname, 0.6)
@@ -2254,9 +2271,9 @@ func remove(id: String, how: String = "fade") -> void:
 			var tw := create_tween()
 			tw.tween_property(u, "position", u.position + Vector2(-220 if u.side == "enemy" else 220, 0), 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			await tw.finished
+			await vanish(u, 0.1)
 		_:
-			await create_tween().tween_property(u, "modulate:a", 0.0, 0.4).finished
-	u.visible = false
+			await vanish(u, 0.4)
 
 
 func add_unit(side: String, d: Dictionary, pos: Vector2, enter_from: float = 0.0) -> BattleUnit:

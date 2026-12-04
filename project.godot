@@ -12,7 +12,7 @@ config_version=5
 
 config/name="The Caravan Thief"
 config/description="Sword Stories: The Caravan Thief. A heist JRPG about a thief, a cursed sword, and the difference between taking something and owning it."
-config/version="0.11.20"
+config/version="0.11.21"
 run/main_scene="res://scenes/shell.tscn"
 config/features=PackedStringArray("4.6")
 run/flush_stdout_on_print=true
@@ -30,6 +30,7 @@ Art="*res://scripts/art.gd"
 Sfx="*res://scripts/sfx.gd"
 Game="*res://scripts/game.gd"
 Prompts="*res://scripts/input_prompts.gd"
+Nav="*res://scripts/nav.gd"
 
 [display]
 

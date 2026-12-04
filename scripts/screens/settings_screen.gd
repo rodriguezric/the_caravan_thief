@@ -195,6 +195,20 @@ func _process(delta: float) -> void:
 	cursor.position.x = 4 - (1 if fmod(t, 0.5) < 0.25 else 0)
 
 
+func _next_row(from: int, d: int, held: bool) -> int:
+	## The next selectable row that way; wraps unless the direction is held.
+	var i := from
+	while true:
+		i += d
+		if i < 0 or i >= rows.size():
+			if held:
+				return from
+			i = posmod(i, rows.size())
+		if _selectable(i):
+			return i
+	return from
+
+
 func _flip(key: String) -> void:
 	if key == "fullscreen":
 		Fullscreen.toggle()
@@ -217,22 +231,17 @@ func run() -> void:
 			Game.save_settings()
 			return
 		var old := sel
-		if Input.is_action_just_pressed("down"):
-			var i := sel
-			while true:
-				i = (i + 1) % rows.size()
-				if _selectable(i):
-					break
-			sel = i
-		elif Input.is_action_just_pressed("up"):
-			var i := sel
-			while true:
-				i = (i - 1 + rows.size()) % rows.size()
-				if _selectable(i):
-					break
-			sel = i
+		# held directions repeat (Nav); a repeat stops at the last row, a
+		# fresh press wraps round
+		if Nav.pressed("down"):
+			sel = _next_row(sel, 1, Nav.is_repeat("down"))
+		elif Nav.pressed("up"):
+			sel = _next_row(sel, -1, Nav.is_repeat("up"))
 		var r: Dictionary = rows[sel]
-		var dx := int(Input.is_action_just_pressed("right")) - int(Input.is_action_just_pressed("left"))
+		var dx := int(Nav.pressed("right")) - int(Nav.pressed("left"))
+		# toggles and choices step once per press; sliders slide while held
+		if dx != 0 and r.kind != "slider" and (Nav.is_repeat("right") or Nav.is_repeat("left")):
+			dx = 0
 		if dx != 0:
 			match r.kind:
 				"slider":

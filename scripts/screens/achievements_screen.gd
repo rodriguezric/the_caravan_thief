@@ -220,11 +220,10 @@ func run() -> void:
 			return
 		if on_tabs:
 			var old_tab := tab
-			if Input.is_action_just_pressed("right"):
-				tab = (tab + 1) % tabs.size()
-			elif Input.is_action_just_pressed("left"):
-				tab = (tab - 1 + tabs.size()) % tabs.size()
-			elif Input.is_action_just_pressed("down") or Input.is_action_just_pressed("accept"):
+			tab = Nav.step(tab, tabs.size(), "left", "right")
+			if old_tab != tab:
+				pass
+			elif (Nav.pressed("down") and not Nav.is_repeat("down")) or Input.is_action_just_pressed("accept"):
 				on_tabs = false
 				Sfx.play("blip")
 				_describe()
@@ -234,18 +233,20 @@ func run() -> void:
 				_fill()
 			continue
 		var old := sel
-		if Input.is_action_just_pressed("right"):
+		if Nav.pressed("right"):
 			sel = mini(sel + 1, list.size() - 1)
-		elif Input.is_action_just_pressed("left"):
+		elif Nav.pressed("left"):
 			sel = maxi(sel - 1, 0)
-		elif Input.is_action_just_pressed("down"):
+		elif Nav.pressed("down"):
 			sel = mini(sel + COLS, list.size() - 1)
-		elif Input.is_action_just_pressed("up"):
-			if sel < COLS:
+		elif Nav.pressed("up"):
+			# a held Up stops on the top row; a fresh press goes up to the tabs
+			if sel >= COLS:
+				sel -= COLS
+			elif not Nav.is_repeat("up"):
 				on_tabs = true
 				Sfx.play("blip", 1.2)
 				continue
-			sel -= COLS
 		elif Input.is_action_just_pressed("accept") and not list.is_empty():
 			var c: AchievementCard = cards[sel]
 			c.pop()

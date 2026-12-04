@@ -196,10 +196,10 @@ func _turn(d: int) -> void:
 
 func _process(delta: float) -> void:
 	if not busy and menu and menu.active:
-		if Input.is_action_just_pressed("left"):
-			_turn(-1)
-		elif Input.is_action_just_pressed("right"):
-			_turn(1)
+		if crew.size() >= 2 and not showing_log:
+			var w := Nav.step(who, crew.size(), "left", "right")
+			if w != who:
+				_turn(w - who)
 	# the portrait blinks now and then, like the talking portraits do
 	if not is_instance_valid(pic):
 		return

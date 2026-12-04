@@ -1,5 +1,24 @@
 # Patch Notes
 
+## 2026-12-04 09:10 EST — `bugfix_held_direction_repeat` (v0.11.21)
+
+Holding a direction scrolls through lists, so the whole game plays on a gamepad.
+
+- Holding Up/Down (or Left/Right) on a list used to move one row and stop.
+  Now every list repeats while the direction is held (after 0.35 s, then
+  every 0.08 s): menus and choices, Settings, the shop, Items, Skills,
+  Achievements, Records and Endings pages, the pause menu's crew pages and
+  battle targets. A held direction stops at the end of a list; a fresh press
+  wraps round. Toggles and choices in Settings step once per press; volume
+  sliders slide while held.
+- New `scripts/nav.gd` (`Nav` autoload: `pressed`, `is_repeat`, `step`);
+  `menu.gd`, `battle.gd` target pick, `settings_screen.gd` (`_next_row`),
+  `shop_window.gd`, `items_window.gd`, `skills_window.gd`,
+  `achievements_screen.gd`, `records_screen.gd`, `endings_screen.gd`,
+  `pause_menu.gd`.
+- New autotest `CT_TEST=padplay`: gamepad events only; holds and presses
+  on Settings, a choice, the shop and Achievements, and B to close.
+
 ## 2026-12-04 09:01 EST — `bugfix_literal_key_prompts` (v0.11.20)
 
 Control prompts match how you're playing: keyboard keys, your gamepad's own buttons, or touch wording.

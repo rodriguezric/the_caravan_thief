@@ -790,11 +790,13 @@ func choose_target(units: Array) -> BattleUnit:
 			info = "%s ...or is it? (an ally)" % u.uname
 		_help(info)
 		await get_tree().process_frame
-		if Input.is_action_just_pressed("right") or Input.is_action_just_pressed("down"):
-			idx = (idx + 1) % alive.size()
-			Sfx.play("blip")
-		elif Input.is_action_just_pressed("left") or Input.is_action_just_pressed("up"):
-			idx = (idx - 1 + alive.size()) % alive.size()
+		# left/up and right/down step through the targets; held, they repeat
+		# and stop at the ends (Nav)
+		var was := idx
+		idx = Nav.step(idx, alive.size(), "left", "right")
+		if idx == was:
+			idx = Nav.step(idx, alive.size(), "up", "down")
+		if idx != was:
 			Sfx.play("blip")
 		elif Input.is_action_just_pressed("accept"):
 			chosen = u

@@ -341,12 +341,12 @@ func run() -> void:
 			break
 		if Input.is_action_just_pressed("accept"):
 			_deal()
-		elif Input.is_action_just_pressed("left"):
-			_switch((cat + TABS.size() - 1) % TABS.size())
-		elif Input.is_action_just_pressed("right"):
-			_switch((cat + 1) % TABS.size())
-		elif Input.is_action_just_pressed("up"):
+			continue
+		var c := Nav.step(cat, TABS.size(), "left", "right")
+		if c != cat:
+			_switch(c)
+		elif Nav.pressed("up"):
 			_move(-1)
-		elif Input.is_action_just_pressed("down"):
+		elif Nav.pressed("down"):
 			_move(1)
 	remove_from_group("tap_targets")

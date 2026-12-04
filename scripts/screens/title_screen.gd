@@ -181,10 +181,14 @@ func pick_slot(heading: String, for_new: bool) -> int:
 		detail.text = "A new journey starts here" if info.is_empty() else "%s - %s - saved %s" % [info.act.split(":")[0], info.place, Game.date(info.saved)]
 		detail.position = Vector2(160 - Art.text_width(detail.text) / 2.0, m.position.y + m.size.y + 3))
 	m.moved.emit(m.index)
-	menu.visible = false
-	save_line.visible = false
+	# the title's own menu (absent when the list is opened on its own, as the
+	# touch_screens test does) steps aside while the slots are up
+	for n in [menu, save_line]:
+		if n:
+			n.visible = false
 	var r := await m.ask()
 	box.queue_free()
-	menu.visible = true
-	save_line.visible = true
+	for n in [menu, save_line]:
+		if is_instance_valid(n):
+			n.visible = true
 	return r

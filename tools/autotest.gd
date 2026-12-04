@@ -552,6 +552,9 @@ func _run(scenario: String) -> void:
 		"touch_targets":
 			await _touch_targets_test()
 			get_tree().quit()
+		"touch_screens":
+			await _touch_screens_test()
+			get_tree().quit()
 		"help":
 			# every line the battle help bar can show, measured against its width
 			Game.new_run()
@@ -656,6 +659,83 @@ func _tap_game(p: Vector2) -> void:
 	await get_tree().process_frame
 	_finger(_to_window(p), false)
 	await wait(0.25)
+
+
+func _touch_screens_test() -> void:
+	## CT_TEST=touch_screens: every screen opened from the title or pause
+	## menu is a tap target while open (so B shows), closes with a real
+	## finger on B, and closes with a real cancel action. PASS/FAIL line.
+	var sh: Shell = Game.shell
+	Game.new_run()
+	_preset()
+	main.fade_rect.color.a = 0.0
+	# a thumb on the picture turns touch on
+	_finger(_to_window(Vector2(160, 90)), true)
+	await wait(0.15)
+	_finger(_to_window(Vector2(160, 90)), false)
+	await wait(0.5)
+	var makers := {
+		"endings": func() -> Control: return EndingsScreen.new(),
+		"achievements": func() -> Control: return AchievementsScreen.new(),
+		"records": func() -> Control: return RecordsScreen.new(),
+		"settings": func() -> Control: return SettingsScreen.new(),
+		"items": func() -> Control: return ItemsWindow.new(),
+		"skills": func() -> Control: return SkillsWindow.new("rook"),
+		"load": func() -> Control: return TitleScreen.new(),
+	}
+	var fails := []
+	for name in makers:
+		for how in ["B", "X"]:
+			var scr: Control = makers[name].call()
+			main.cine_layer.add_child(scr)
+			var done := {}
+			var runner := func() -> void:
+				if name == "load":
+					await scr.pick_slot("Load which journey?", false)
+				else:
+					await scr.run()
+				done.ok = true
+			runner.call()
+			await wait(0.5)
+			var tapping := get_tree().get_nodes_in_group("tap_targets").any(func(n: Node) -> bool:
+				return is_instance_valid(n) and (n == scr or scr.is_ancestor_of(n)))
+			if not tapping:
+				fails.append("%s: not a tap target while open" % name)
+			var b: Dictionary = {}
+			for c in sh.touch.controls:
+				if c.id == "b":
+					b = c
+			if how == "B":
+				if b.is_empty():
+					fails.append("%s: no B button while open" % name)
+				else:
+					await shot("touch_screens_" + name)
+					var at: Vector2 = (b.rect as Rect2).get_center()
+					_finger(at, true)
+					await wait(0.12)
+					_finger(at, false)
+			else:
+				var e := InputEventAction.new()
+				e.action = "cancel"
+				e.pressed = true
+				Input.parse_input_event(e)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				var e2 := InputEventAction.new()
+				e2.action = "cancel"
+				e2.pressed = false
+				Input.parse_input_event(e2)
+			for i in 40:
+				if done.has("ok"):
+					break
+				await wait(0.05)
+			if not done.has("ok"):
+				fails.append("%s: didn't close with %s" % [name, how])
+			scr.queue_free()
+			await wait(0.3)
+	for f in fails:
+		print("[auto] touch_screens BAD ", f)
+	print("[auto] touch_screens %s: %d screens, %d problems" % ["PASS" if fails.is_empty() else "FAIL", makers.size(), fails.size()])
 
 
 func _touch_targets_test() -> void:

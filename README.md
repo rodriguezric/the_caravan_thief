@@ -26,7 +26,8 @@ godot --path .                  # the game: company card -> opening -> title
 ./run_scene S6                  # jump straight into a scene (nothing is saved)
 ./faces                         # character / expression viewer
 ./faces mara worried "A line."  # start on a character and mood, with your own line
-./export_web                    # web build into exports/
+./export_web                    # web build, uploaded to https://rodriguezric.com/01_the_caravan_thief/
+./export_web --no-upload        # web build only, into exports/web/
 ./export_android                # debug APK into exports/android/ (add --install to adb it)
 ./export_android release        # release APK; needs GODOT_ANDROID_KEYSTORE_RELEASE_* set
 ```

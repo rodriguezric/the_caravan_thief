@@ -47,7 +47,9 @@ func _ready() -> void:
     touch = TouchControls.new()
     add_child(touch)
     get_viewport().size_changed.connect(_layout)
-    get_viewport().size_changed.connect(Fullscreen.sync)
+    # the root window outlives a reloaded shell (quit to title): connect once
+    if not get_viewport().size_changed.is_connected(Fullscreen.sync):
+        get_viewport().size_changed.connect(Fullscreen.sync)
     _layout()
 
 

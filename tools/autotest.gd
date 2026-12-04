@@ -28,6 +28,13 @@ extends Node
 ##                    scrolling in Settings/Achievements, a tap-the-screen minigame
 ##   fullscreen       F11, Alt+Enter (over an open choice), the Settings row and
 ##                    the title corner button; window vs. setting vs. file
+##   resume           (with CT_AUTOPLAY=1) saves resume on the spot: in each
+##                    free-walking phase, walk off the entry tile, save (P1
+##                    through the real pause menu), quit to title, load, and
+##                    check map, position, facing and that no intro replayed;
+##                    a save while busy keeps the old spot; a slot with its
+##                    location removed starts the scene over; each resumed
+##                    scene then plays on (autoplay) to the next scene
 ##   access           Settings > Accessibility: every option's effect measured
 ##                    (shake per level, flash alpha, toggle run, auto-advance,
 ##                    colour assist, assist damage / pace / achievements), the
@@ -607,6 +614,9 @@ func _run(scenario: String) -> void:
 		"access":
 			await _access_test()
 			get_tree().quit()
+		"resume":
+			await _resume_test()
+			get_tree().quit()
 		"help":
 			# every line the battle help bar can show, measured against its width
 			Game.new_run()
@@ -976,6 +986,174 @@ func _access_test() -> void:
 	await shot("access_page")
 	scr.queue_free()
 	print("[auto] access %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
+
+
+func _await_phase(ph: String, secs: float = 90.0) -> bool:
+	var t := 0.0
+	while t < secs:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var st: Story = Game.main.story
+		if st.phase == ph and st.idle():
+			return true
+	return false
+
+
+func _title_continue() -> bool:
+	## Wait for the title menu, check Continue is first, press it.
+	main = Game.main
+	main.story.hands_off = true
+	for i in 100:
+		await wait(0.1)
+		for c in main.cine_layer.get_children():
+			if c is TitleScreen and c.menu and c.menu.position.y <= 48.5:
+				await wait(0.3)
+				if c.save_line.text.is_empty():
+					return false
+				await _press_action("accept")
+				return true
+	return false
+
+
+func _cinema_seen() -> bool:
+	for c in Game.main.cine_layer.get_children():
+		if c is Cinema:
+			return true
+	return false
+
+
+func _resume_test() -> void:
+	var fails := []
+	var fail := func(m: String) -> void:
+		fails.append(m)
+		print("[auto] resume: " + m)
+	# [scene, phase, choices]
+	var cases := [["P1", "p1_walk", []], ["S1", "s1_listen", [1]], ["S2", "s2_sneak", []], ["S3", "s3_wagon", []],
+		["S4", "s4_rookery", []], ["S5", "s5_kesh", []], ["S7", "s7_shrine", []], ["S10", "s10_pass", []]]
+	var only := Build.dev_env("CT_SCENE")
+	for cs in cases:
+		if only != "" and cs[0] != only:
+			continue
+		main = Game.main
+		Engine.set_meta("ct_choices", cs[2].duplicate())
+		Game.new_run()
+		Game.slot = 0
+		Game.run.scene = cs[0]
+		main.story.prepare_jump(cs[0])
+		main.story.hands_off = true
+		main.play_story()
+		if not await _await_phase(cs[1]):
+			fail.call("%s: never reached %s" % cs.slice(0, 2))
+			main.story.abort()
+			await wait(1.0)
+			continue
+		var w: World = main.world
+		var p0: Vector2 = w.player.position
+		# walk somewhere off the entry tile, whichever way is open
+		for dn in ["left", "up", "right", "down"]:
+			_send(dn, true)
+			await wait(0.35)
+			_send(dn, false)
+			await wait(0.15)
+			if w.player.position.distance_to(p0) >= 8.0:
+				break
+		if w.player.position.distance_to(p0) < 4.0:
+			fail.call("%s: couldn't walk off the entry spot" % cs[0])
+		await _await_phase(cs[1], 5.0)
+		var want := {"map": str(w.def.get("id", "")), "pos": w.player.position, "dir": w.player.dir}
+		# a save while something holds the field keeps the old spot
+		w.hold("event")
+		if main.story.save_here():
+			fail.call("%s: saved while busy" % cs[0])
+		w.release("event")
+		if cs[0] == "P1":
+			# the real thing: Esc, Save & quit, confirm
+			w.run(main.field_menu)
+			await wait(0.5)
+			await _press_action("up")
+			await wait(0.2)
+			await shot("resume_menu")
+			var st: Story = main.story
+			print("[auto] resume menu: idle %s in_menu %s roaming %s locks %s dialog %s fade %.2f" % [st.idle(), st.in_menu, st.roaming, w.locks.keys(), main.dialog.visible, main.fade_rect.color.a])
+			Engine.set_meta("ct_choices", [1])
+			await _press_action("accept")
+			await wait(0.6)
+			await shot("resume_question")
+			for i in 40:
+				await wait(0.1)
+				if Game.main != main:
+					break
+			if Game.main == main:
+				fail.call("P1: Save & quit didn't quit")
+		else:
+			if not main.story.save_here():
+				fail.call("%s: save_here refused while idle" % cs[0])
+			main.story.abort()
+		await wait(1.0)
+		main = Game.main
+		var d = JSON.parse_string(FileAccess.get_file_as_string(Game.slot_path(0)))
+		if not (d is Dictionary and d.get("location", {}) is Dictionary and str(d.get("location", {}).get("phase", "")) == cs[1]):
+			fail.call("%s: slot has no %s location" % cs.slice(0, 2))
+			continue
+		# load the way a player does: Continue on the title
+		if not await _title_continue():
+			fail.call("%s: no Continue on the title" % cs[0])
+			continue
+		var cine := false
+		var t := 0.0
+		var ok := false
+		while t < 20.0:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			cine = cine or _cinema_seen()
+			if main.story.phase == cs[1] and main.story.idle():
+				ok = true
+				break
+		w = main.world
+		if not ok:
+			fail.call("%s: load didn't come back to %s" % cs.slice(0, 2))
+		else:
+			var got := {"map": str(w.def.get("id", "")), "pos": w.player.position, "dir": w.player.dir}
+			print("[auto] resume %s: saved %s at %s dir %d, back %.1fs later at %s dir %d%s" % [cs[0], want.map, want.pos, want.dir, t, got.pos, got.dir, " (an intro played!)" if cine else ""])
+			if got.map != want.map or got.pos.distance_to(want.pos) > 0.5 or got.dir != want.dir:
+				fail.call("%s: wanted %s, got %s" % [cs[0], want, got])
+			if cine:
+				fail.call("%s: a cutscene played on resume" % cs[0])
+			await shot("resume_" + cs[0].to_lower())
+			# and the scene still plays on from there to the next one
+			main.story.hands_off = false
+			var t2 := 0.0
+			while Game.run.scene == cs[0] and t2 < 120.0:
+				await wait(0.5)
+				t2 += 0.5
+			if Game.run.scene == cs[0]:
+				fail.call("%s: resumed scene never finished" % cs[0])
+			else:
+				print("[auto] resume %s: played on to %s in %.0fs" % [cs[0], Game.run.scene, t2])
+		main.story.abort()
+		await wait(1.0)
+	# a slot without its location starts the scene over
+	if only == "" or only == "S4":
+		main = Game.main
+		var d = JSON.parse_string(FileAccess.get_file_as_string(Game.slot_path(0)))
+		d.erase("location")
+		var f := FileAccess.open(Game.slot_path(0), FileAccess.WRITE)
+		f.store_string(JSON.stringify(d))
+		f.close()
+		main.story.abort()
+		await wait(1.0)
+		main = Game.main
+		if not await _title_continue():
+			fail.call("no location: no Continue on the title")
+		var cine := false
+		for i in 200:
+			await wait(0.05)
+			cine = cine or _cinema_seen()
+		if not cine:
+			fail.call("no location: the scene didn't start over")
+		main.story.abort()
+		await wait(1.0)
+	print("[auto] resume %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
 
 
 func _raw_key(code: Key, alt: bool = false) -> void:

@@ -85,7 +85,7 @@ static func _check_previous_session() -> void:
 	var info := FileAccess.get_file_as_string(marker()).strip_edges()
 	# Godot has already rotated the logs: the previous session's is the newest
 	# godot<time>.log.
-	var logs := Array(DirAccess.get_files_at(log_dir())).filter(func(f): return f.begins_with("godot") and f != "godot.log")
+	var logs := _log_files().filter(func(f): return f.begins_with("godot") and f != "godot.log")
 	logs.sort()
 	var tail := ""
 	if not logs.is_empty():
@@ -156,9 +156,16 @@ func _write(text: String, header: bool) -> void:
 	f.store_string("--- error %d ---\n%s\n" % [_errors, text])
 
 
+static func _log_files() -> Array:
+	## The log folder's files (none yet on a first run).
+	if not DirAccess.dir_exists_absolute(log_dir()):
+		return []
+	return Array(DirAccess.get_files_at(log_dir()))
+
+
 static func _prune() -> void:
 	## Keep the newest KEEP_REPORTS - 1 old reports; this session adds one.
-	var old := Array(DirAccess.get_files_at(log_dir())).filter(func(f): return f.begins_with("crash_") and f.ends_with(".txt"))
+	var old := _log_files().filter(func(f): return f.begins_with("crash_") and f.ends_with(".txt"))
 	old.sort()
 	while old.size() >= KEEP_REPORTS:
 		DirAccess.remove_absolute(log_dir() + old.pop_front())

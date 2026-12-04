@@ -273,7 +273,12 @@ func run() -> String:
 			5:
 				await _window(SettingsScreen.new())
 			6:
-				var c: int = await Game.main.dialog.ask("Quit to the title? Your journey is saved in slot %d at the start of this scene." % (Game.slot + 1), ["Keep playing", "Save & quit"])
+				var here: bool = Game.main.story.menu_spot
+				var q := "Quit to the title? Your journey is saved in slot %d. %s" % [Game.slot + 1,
+					"Loading puts you back right here." if here else "Loading starts this scene over."]
+				var c: int = await Game.main.dialog.ask(q, ["Keep playing", "Save & quit"])
 				if c == 1:
+					if here:
+						Game.main.story.save_here(true)
 					return "title"
 	return "resume"

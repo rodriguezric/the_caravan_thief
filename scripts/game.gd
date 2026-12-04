@@ -307,7 +307,10 @@ func slot_info(i: int) -> Dictionary:
 		return {}
 	var s := Data.scene(str(d.get("scene", "P1")))
 	var saved := float(d.get("saved", FileAccess.get_modified_time(slot_path(i))))
-	return {"scene": s.id, "act": s.act, "title": s.title, "place": s.place, "time": float(d.get("time", 0.0)), "saved": saved}
+	# a save made on the spot names where you stood
+	var loc = d.get("location", {})
+	var place: String = str(loc.get("name", s.place)) if loc is Dictionary and str(loc.get("scene", "")) == s.id else s.place
+	return {"scene": s.id, "act": s.act, "title": s.title, "place": place, "time": float(d.get("time", 0.0)), "saved": saved}
 
 
 func save_summary(i: int = -1) -> String:

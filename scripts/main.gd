@@ -502,6 +502,9 @@ func _show_toasts() -> void:
 		# a hold that starts mid-toast (an ending card coming up) tucks this one
 		# away at once and shows it again from the start once the hold lifts
 		while tw.is_running() and not _toasts_held():
+			# quit to title mid-toast frees this stage: stop with it
+			if not is_inside_tree():
+				await tree_entered
 			await get_tree().process_frame
 		if tw.is_running():
 			tw.kill()
@@ -517,12 +520,16 @@ func _show_toasts() -> void:
 
 func field_menu() -> void:
 	world.hold("menu")
+	story.in_menu = true
+	# where you stood as you opened it: what Save & quit keeps
+	story.menu_spot = story.snapshot()
 	Sfx.play("confirm")
 	var p := PauseMenu.new()
 	ui.add_child(p)
 	# beneath the dialog box, so any text it brings up reads on top
 	ui.move_child(p, dialog.get_index())
 	var r: String = await p.run()
+	story.in_menu = false
 	p.queue_free()
 	if r == "title":
 		story.abort()

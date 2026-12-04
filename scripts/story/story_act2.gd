@@ -63,6 +63,19 @@ func rookery_map(night: bool = true) -> Dictionary:
 
 func scene_s4() -> Variant:
 	scene = "S4"
+	if s.resume_phase() == "s4_rookery":
+		await s.resume_explore(rookery_map())
+	else:
+		await _s4_intro()
+	s.set_phase("s4_rookery")
+	await s.until(func() -> bool: return Game.flag("carved_done"))
+	s.set_phase("")
+	await _s4_mara()
+	return "S5"
+
+
+func _s4_intro() -> void:
+	## Up to handing over free walking (skipped when a save resumes here).
 	Game.set_flag("fen_fights")
 	s.music("camp")
 	var c := await s.cine("rookery")
@@ -93,9 +106,6 @@ func scene_s4() -> Variant:
 	await _s4_haul()
 	s.lock(false)
 	s.marker(Vector2i(18, 4))
-	await s.until(func() -> bool: return Game.flag("carved_done"))
-	await _s4_mara()
-	return "S5"
 
 
 func _s4_wick() -> void:
@@ -419,6 +429,19 @@ func kesh_map() -> Dictionary:
 
 func scene_s5() -> Variant:
 	scene = "S5"
+	if s.resume_phase() == "s5_kesh":
+		await s.resume_explore(kesh_map())
+	else:
+		await _s5_intro()
+	s.set_phase("s5_kesh")
+	await s.until(func() -> bool: return Game.flag("s5_leave"))
+	s.set_phase("")
+	await _s5_factor()
+	return "S6"
+
+
+func _s5_intro() -> void:
+	## Up to handing over free walking (skipped when a save resumes here).
 	var c := await s.cine("town", 0.6)
 	c.animate_bg("town", 2, 1.0)
 	s.music("town")
@@ -428,9 +451,6 @@ func scene_s5() -> Variant:
 	await s.explore(kesh_map(), Vector2i(1, 9), 2)
 	await s.say("fen", "Sell what you're selling at Dosha's. Keep your hood up and your sword wrapped. We leave by the east gate before dark.", "")
 	await s.say("", "Explore Kesh Crossing. Dosha the fence is at the purple stall. The east gate leads on.", "", {"color": Pal.CANDLE.lerp(Pal.WHITE, 0.4)})
-	await s.until(func() -> bool: return Game.flag("s5_leave"))
-	await _s5_factor()
-	return "S6"
 
 
 func _s5_dosha() -> void:
@@ -1032,6 +1052,19 @@ func shrine_map() -> Dictionary:
 
 func scene_s7() -> Variant:
 	scene = "S7"
+	if s.resume_phase() == "s7_shrine":
+		await s.resume_explore(shrine_map())
+	else:
+		await _s7_intro()
+	s.set_phase("s7_shrine")
+	await s.until(func() -> bool: return Game.flag("read_altar"))
+	s.set_phase("")
+	await _s7_factor()
+	return "S8"
+
+
+func _s7_intro() -> void:
+	## Up to handing over free walking (skipped when a save resumes here).
 	await s.explore(shrine_map(), Vector2i(12, 11), 1)
 	s.lock(true)
 	await s.say("fen", "The high path. Longer, steeper, and nobody hunts it, because nobody's mad enough to take it.", "")
@@ -1041,9 +1074,6 @@ func scene_s7() -> Variant:
 	await s.say("blade", "Oh. I remember this place.")
 	s.lock(false)
 	s.marker(Vector2i(13, 5))
-	await s.until(func() -> bool: return Game.flag("read_altar"))
-	await _s7_factor()
-	return "S8"
 
 
 func _s7_examine(ev: Dictionary) -> void:
@@ -1318,6 +1348,10 @@ func _s8_night() -> void:
 
 
 # --------------------------------------------------------------- routing --
+
+func phases() -> Array:
+	return ["s4_rookery", "s5_kesh", "s7_shrine"]
+
 
 func talk(n: Actor) -> void:
 	match scene:

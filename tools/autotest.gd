@@ -28,6 +28,9 @@ extends Node
 ##                    scrolling in Settings/Achievements, a tap-the-screen minigame
 ##   fullscreen       F11, Alt+Enter (over an open choice), the Settings row and
 ##                    the title corner button; window vs. setting vs. file
+##   errnotice        (with CT_CRASH_UI=1) a deliberate script error: a fading
+##                    notice with the script and line, the game not paused,
+##                    a report in CT_DIR/logs, one notice per session
 ##   build            build-dependent text (godot-jrpg-style platform text
 ##                    rule 4): with CT_WEB=1 the slot picker and Settings say
 ##                    saves stay in the browser; without it they don't
@@ -580,6 +583,9 @@ func _run(scenario: String) -> void:
 		"build":
 			await _build_test()
 			get_tree().quit()
+		"errnotice":
+			await _errnotice_test()
+			get_tree().quit()
 		"help":
 			# every line the battle help bar can show, measured against its width
 			Game.new_run()
@@ -785,6 +791,66 @@ func _key(code: Key, pressed: bool, alt: bool = false) -> void:
 	e.pressed = pressed
 	e.alt_pressed = alt
 	Input.parse_input_event(e)
+
+
+func _broken() -> void:
+	## A deliberate script error for CT_TEST=errnotice.
+	var n: Variant = null
+	n.call("explode")
+
+
+func _errnotice_test() -> void:
+	var fails := []
+	Game.new_run()
+	_preset()
+	Game.run.scene = "S1"
+	var act: Node = main.story.acts.act1
+	main.story.part = act
+	main.load_map(act.waystation_map(), Vector2i(5, 5), 0)
+	main.fade_rect.color.a = 0.0
+	await wait(0.6)
+	var f0 := Engine.get_process_frames()
+	_broken()
+	await wait(0.8)
+	await shot("err_notice")
+	var box: Control = CrashGuard.notice
+	if box == null or not is_instance_valid(box):
+		fails.append("no notice shown")
+	else:
+		if box.modulate.a < 0.9:
+			fails.append("notice alpha %.2f" % box.modulate.a)
+		var texts := box.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+		if not texts.any(func(t: String) -> bool: return t.contains("autotest.gd:")):
+			fails.append("notice doesn't name the script and line: %s" % [texts])
+		if box.get_children().any(func(c) -> bool: return c is Control and c.mouse_filter != Control.MOUSE_FILTER_IGNORE):
+			fails.append("notice blocks input")
+	if get_tree().paused:
+		fails.append("the game paused")
+	if Engine.get_process_frames() - f0 < 10:
+		fails.append("frames stopped")
+	# the player can still move under it
+	var p0: Vector2 = main.world.player.position
+	_send("right", true)
+	await wait(0.5)
+	_send("right", false)
+	if main.world.player.position.distance_to(p0) < 4.0:
+		fails.append("the player couldn't move with the notice up")
+	var reports := Array(DirAccess.get_files_at(CrashGuard.log_dir())).filter(func(x: String) -> bool: return x.begins_with("crash_"))
+	if reports.size() != 1:
+		fails.append("%d crash reports in %s" % [reports.size(), CrashGuard.log_dir()])
+	elif not FileAccess.get_file_as_string(CrashGuard.log_dir() + reports[0]).contains("_broken"):
+		fails.append("the report has no backtrace")
+	# a second error: added to the same report, no second notice
+	var first := box
+	_broken()
+	await wait(0.3)
+	if CrashGuard.notice != first:
+		fails.append("a second notice")
+	await wait(CrashGuard.NOTICE_SECS + 1.2)
+	await shot("err_notice_gone")
+	if is_instance_valid(first) and first.is_inside_tree():
+		fails.append("the notice didn't fade away")
+	print("[auto] errnotice %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
 
 
 func _build_test() -> void:

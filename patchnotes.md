@@ -1,5 +1,26 @@
 # Patch Notes
 
+## 2026-12-04 09:16 EST — `bugfix_script_error_notice` (v0.11.23)
+
+A script error now shows a small notice that fades away, and saves a report, instead of failing silently.
+
+- On the first script error of a session, a strip at the top of the screen
+  says something went wrong, that the game carries on, where the report is,
+  and the script and line, for about six seconds. It never pauses the game
+  or takes input. The report (version, platform, error, backtrace; later
+  errors appended) goes to the logs folder, keeping the last ten.
+- If the game was closed by a hard crash, the next launch saves a report
+  with the end of that session's log and says so once after the company
+  card (desktop and Android; not in a browser).
+- New `scripts/crash_guard.gd` (`CrashGuard`, a Logger; test runs write
+  under CT_DIR/logs and show the notice only with CT_CRASH_UI=1);
+  `game.gd` installs it and clears the crash marker on a clean exit or in
+  the background; `main.gd` shows the previous-crash notice.
+- New autotest `CT_TEST=errnotice` (with CT_CRASH_UI=1): a deliberate
+  error, the notice naming the script and line, the game not paused, the
+  player still moving, one report with a backtrace, one notice, and the
+  notice fading away.
+
 ## 2026-12-04 09:15 EST — `bugfix_build_text_via_build` (v0.11.22)
 
 The web version says your saves are kept in the browser; developer switches are ignored in release builds.

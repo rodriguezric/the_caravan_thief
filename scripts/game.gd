@@ -49,6 +49,7 @@ var slot := 0
 
 func _ready() -> void:
 	testing = Build.dev_env("CT_TEST") != ""
+	CrashGuard.install()
 	load_settings()
 	load_profile()
 	load_achievements()
@@ -56,6 +57,19 @@ func _ready() -> void:
 	Build.apply_window_title()
 	Fullscreen.apply_startup()
 	_migrate_old_save()
+
+
+func _exit_tree() -> void:
+	CrashGuard.session_ended()
+
+
+func _notification(what: int) -> void:
+	# Android may kill a backgrounded app without a clean exit: that isn't a
+	# crash, so drop the crash marker while in the background.
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		CrashGuard.session_ended()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		CrashGuard.session_started()
 
 
 func _path(p: String) -> String:

@@ -126,6 +126,9 @@ func refresh() -> void:
 
 func _process(delta: float) -> void:
 	_blink(delta)
+	# a bubble follows the head through pose changes, walk frames and hops
+	if bubble and is_instance_valid(bubble):
+		bubble.position = head_top()
 	if talking:
 		talk_t += delta
 		var o := fmod(talk_t, 0.2) < 0.1
@@ -380,7 +383,9 @@ func emote(kind: String, hold: float = 1.2) -> void:
 	# The bubble's tail points down at the top of the head, wherever the
 	# current frame actually puts it (hair, hats, kneeling, creatures).
 	bubble.centered = false
-	bubble.offset = Vector2(-6, -13)
+	# the art is 13 px tall with its tail tip on row 12: -14 leaves the tip
+	# 2 px above the head
+	bubble.offset = Vector2(-6, -14)
 	bubble.position = head_top()
 	bubble.z_index = 20
 	add_child(bubble)

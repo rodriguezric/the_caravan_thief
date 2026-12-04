@@ -1,5 +1,17 @@
 # Patch Notes
 
+## 2026-12-03 20:42 EST — `bugfix_emote_replace_on_pose_change` (v0.11.17)
+
+Emote bubbles stay on the head when someone moves, kneels or hops.
+
+- A bubble ("!", "?", a music note, sweat) was placed once when it popped up,
+  so a pose change (kneel, sit, hurt, a gesture), a walk frame or a hop while
+  it was up left it floating in the air or sunk into the head. It now
+  follows the top of the head on every frame, with its tail tip 2 px above
+  it (it was 1 px).
+- `scripts/actor.gd`: `_process()` re-places the bubble at `head_top()`;
+  `emote()` offset (-6, -13) -> (-6, -14).
+
 ## 2026-12-03 20:41 EST — `bugfix_eyebrows_on_every_face` (v0.11.16)
 
 Every face now has eyebrows, shaped by the mood.

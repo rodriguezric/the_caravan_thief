@@ -959,6 +959,59 @@ static func _hair_front(b: PixBuf, s: Dictionary, style: String, hair: Color, di
 
 # -------------------------------------------------------------------- face --
 
+## Eyebrow rows [inner, outer, tail] relative to the eye's top row, per brow
+## type and mood (jrpg_art_style faces: Eyebrows).
+const BROW_SHAPES := {
+	"straight": {
+		"": [-1, -1, -1],
+		"sad": [-2, -1, 0],     # worried: inner end up, the tail droops
+		"angry": [0, -1, -2],   # one clean slant, inner end down on the eye
+		"shock": [-2, -2, -2],  # the whole brow lifted a row off the eye
+	},
+	"arched": {
+		"": [-1, -1, 0],
+		"sad": [-2, -1, 0],
+		"angry": [0, -1, -1],
+		"shock": [-2, -2, -1],
+	},
+}
+## This game's moods, onto the brow table's four shapes.
+const BROW_MOOD := {"sad": "sad", "cry": "sad", "worried": "sad", "scared": "sad", "terrified": "sad",
+	"angry": "angry", "determined": "angry", "shock": "shock"}
+const BROW_TYPES := ["straight", "arched"]
+
+
+static func _brow_type(s: Dictionary) -> String:
+	## A spec's own "brows", else arched on feminine faces (an explicit
+	## "fem", a woman's or girl's voice, or a skirt), straight otherwise.
+	if BROW_TYPES.has(str(s.get("brows", ""))):
+		return str(s.brows)
+	var fem: bool = bool(s.fem) if s.has("fem") else (str(s.get("voice", "")) in ["girl", "woman"] or bool(s.get("skirt", false)))
+	return "arched" if fem else "straight"
+
+
+static func _brow(b: PixBuf, s: Dictionary, ex: int, ey: int, left: bool, mood: String, skin: Color) -> void:
+	## One eyebrow over the eye at ex (eyes are 2 x 3 from ey): flush on the
+	## eye, three pixels with a tail past the eye's outer edge, shaped by its
+	## type and the mood. Coloured from the hair, darkened so light hair still
+	## reads against skin. Glasses frames read as the brow, except in shock.
+	var framed: bool = s.get("glasses", false)
+	var key: String = BROW_MOOD.get(mood, "")
+	if framed and key != "shock":
+		return
+	var hair: Color = s.get("hair", Pal.shade(skin))
+	if str(s.get("style", "")) == "bald":
+		hair = Pal.shade(skin).lerp(Pal.INK2, 0.3)
+	var col := hair.lerp(Pal.INK2, 0.35 if hair.get_luminance() < 0.5 else 0.55)
+	if mood == "hollow":
+		col = Pal.shade(skin).lerp(col, 0.35)
+	var shapes: Dictionary = BROW_SHAPES["straight" if framed else _brow_type(s)]
+	var rows: Array = shapes.get(key, shapes[""])
+	var xs := [ex + (1 if left else 0), ex + (0 if left else 1), ex + (-1 if left else 2)]
+	for i in 3:
+		b.pset(xs[i], ey + int(rows[i]), col)
+
+
 static func _face(b: PixBuf, s: Dictionary, dir: int, mood: String, hx: float, hy: float, skin: Color, head: Array) -> void:
 	var side := dir == 2
 	var fx := hx + (1.2 if side else 0.0)
@@ -979,7 +1032,6 @@ static func _face(b: PixBuf, s: Dictionary, dir: int, mood: String, hx: float, h
 	var open := flags.has("open")
 	if s.get("hollow", false) and mood == "":
 		mood = "hollow"
-	var brow := Pal.shade(skin).lerp(Pal.INK2, 0.5)
 	# three-quarter: both eyes, the face's centre line turned toward the right
 	var eyes: Array = [ix - 1, ix + 4] if side else [ix - 4, ix + 2]
 	for i in eyes.size():
@@ -1001,12 +1053,9 @@ static func _face(b: PixBuf, s: Dictionary, dir: int, mood: String, hx: float, h
 			"shock", "scared":
 				b.rect(ex, ey, 2, 3, Pal.WHITE)
 				b.pset(ex + inner, ey + 1, Pal.INK)
-				if em == "scared":
-					b.pset(ex + inner, ey - 1, brow)
 			"sad", "cry", "worried":
 				b.rect(ex, ey + 1, 2, 2, Pal.INK)
 				b.pset(ex, ey + 1, Pal.WHITE)
-				b.pset(ex + inner, ey - 1, brow)
 				if em == "worried":
 					b.pset(ex + outer, ey, Pal.INK2.lerp(skin, 0.5))
 				if em == "cry":
@@ -1015,9 +1064,6 @@ static func _face(b: PixBuf, s: Dictionary, dir: int, mood: String, hx: float, h
 			"angry", "determined":
 				b.rect(ex, ey + 1, 2, 2, Pal.INK)
 				b.pset(ex + inner, ey + 1, Pal.WHITE)
-				# angry brows slope down toward the nose: inner end low, outer end high
-				b.pset(ex + inner, ey, Pal.INK2)
-				b.pset(ex + outer, ey - 1 if em == "angry" else ey, Pal.INK2)
 			"hurt":
 				# squeezed shut: > <
 				if i == 0:
@@ -1040,6 +1086,7 @@ static func _face(b: PixBuf, s: Dictionary, dir: int, mood: String, hx: float, h
 				b.rect(ex, ey, 2, 3, Pal.INK)
 				b.pset(ex, ey, Pal.WHITE)
 				b.pset(ex + 1, ey + 2, iris)
+		_brow(b, s, ex, ey, i == 0, em, skin)
 		if s.get("glasses", false):
 			b.rect(ex - 1, ey - 1, 4, 1, Pal.INK2)
 	if s.get("scar", false):

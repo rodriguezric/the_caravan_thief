@@ -427,16 +427,24 @@ func _notes_x() -> float:
 	return 6.0
 
 
+func _notes_y() -> float:
+	## In battle the top of the screen belongs to the turn order and help
+	## line, so the notes sit below them; on the field, just under the top.
+	return 40.0 if story.current_battle() != null else 22.0
+
+
 func _place_notes(delta: float) -> void:
+	# every frame, not only when a note lands: a note still up as a battle
+	# opens (or closes) moves with the layout instead of covering its bars
 	if notes.get_child_count() == 0:
-		notes.position.x = _notes_x()
+		notes.position = Vector2(_notes_x(), _notes_y())
 		return
 	notes.position.x = move_toward(notes.position.x, _notes_x(), delta * 600.0)
+	notes.position.y = move_toward(notes.position.y, _notes_y(), delta * 600.0)
 
 
 func _note(text: String, c: Color, box: String) -> void:
-	# in battle the top of the screen belongs to the turn order and help line
-	notes.position = Vector2(_notes_x(), 40 if story.current_battle() != null else 22)
+	notes.position = Vector2(_notes_x(), _notes_y())
 	var b := Art.make_box(box)
 	b.custom_minimum_size = Vector2(Art.text_width(text) + 12, 14)
 	var l := Art.label(text, c)

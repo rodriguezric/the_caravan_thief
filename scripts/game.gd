@@ -56,6 +56,7 @@ func _ready() -> void:
 	apply_settings()
 	Build.apply_window_title()
 	Fullscreen.apply_startup()
+	Display.apply_startup()
 	_migrate_old_save()
 
 
@@ -70,6 +71,10 @@ func _notification(what: int) -> void:
 		CrashGuard.session_ended()
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		CrashGuard.session_started()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		Display.focus_changed(false)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		Display.focus_changed(true)
 
 
 func _path(p: String) -> String:
@@ -531,11 +536,11 @@ func load_achievements() -> void:
 # ---------------------------------------------------------------- settings --
 
 func load_settings() -> void:
-	settings = DEFAULT_SETTINGS.duplicate()
+	settings = defaults()
 	var d = _read_json(_path(SETTINGS_PATH))
 	if d is Dictionary:
 		for k in settings:
-			if d.has(k) and typeof(d[k]) in [TYPE_FLOAT, TYPE_INT, TYPE_BOOL]:
+			if d.has(k) and typeof(d[k]) in [TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_STRING]:
 				settings[k] = d[k]
 	for k in ["master", "music", "sfx", "voice"]:
 		settings[k] = clampf(float(settings[k]), 0.0, 1.0)
@@ -545,16 +550,30 @@ func load_settings() -> void:
 	if not (d is Dictionary and d.get("fullscreen") is bool):
 		settings.fullscreen = Fullscreen.default_on()
 	settings.fullscreen = bool(settings.fullscreen)
+	Display.clean_settings(settings)
+
+
+func defaults() -> Dictionary:
+	## Every setting's default: this file's own, merged with each system's
+	## (Display.DEFAULTS), so one per-machine file holds them all.
+	var s: Dictionary = DEFAULT_SETTINGS.duplicate()
+	s.merge(Display.DEFAULTS)
+	return s
 
 
 func reset_settings() -> void:
 	## Back to the defaults, except fullscreen, which follows the real window
 	## (the reset doesn't throw the player out of fullscreen).
 	var fs: bool = settings.get("fullscreen", false)
-	settings = DEFAULT_SETTINGS.duplicate()
+	settings = defaults()
 	settings.fullscreen = fs
 	save_settings()
 	apply_settings()
+	if Display.available():
+		Display.apply_vsync()
+		Display.apply_fps()
+		Display.apply_window_size()
+		Display.relayout()
 
 
 func save_settings() -> void:

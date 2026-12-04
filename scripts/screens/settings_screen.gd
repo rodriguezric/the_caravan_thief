@@ -23,6 +23,11 @@ const VIEW_H := 128.0
 ## "main", or a page opened from it: "display" (desktop), "controls",
 ## "access".
 var page := "main"
+## Controls page: the action waiting for a new key or button, and the
+## seconds left before it gives up.
+var capturing := ""
+var capture_left := 0.0
+const CAPTURE_SECS := 5.0
 
 
 static func page_rows(p: String) -> Array:
@@ -42,14 +47,16 @@ static func page_rows(p: String) -> Array:
 				{"kind": "fn", "key": "unfocused", "text": "When in background"},
 			]
 		"controls":
-			return [
-				{"kind": "header", "text": "CONTROLS"},
-				{"kind": "info", "text": "Move", "value": "{move}", "touch": "Stick on the left"},
-				{"kind": "info", "text": "OK, talk, examine", "value": "{accept}", "touch": "Tap the picture"},
-				{"kind": "info", "text": "Back, pause menu", "value": "{cancel}", "touch": "B / MENU, top right"},
-				{"kind": "info", "text": "Run", "value": "{run}", "touch": "Push the stick far"},
-				{"kind": "info", "text": "Skip read lines", "value": "Hold {run} in dialog", "touch": "Push the stick far in dialog"},
-			]
+			# each action's first key and first pad button can be rebound;
+			# the alternates (WASD, Enter, Space...) and the stick stay
+			var out: Array = [{"kind": "header", "text": "CONTROLS"}]
+			for a in Controls.ACTIONS:
+				out.append({"kind": "bind", "key": a, "text": Controls.NAMES[a]})
+			out.append({"kind": "action", "key": "reset_controls", "text": "Reset controls to defaults"})
+			out.append({"kind": "header", "text": "TOUCH"})
+			out.append({"kind": "info", "text": "Move, run", "value": "Stick on the left, far to run"})
+			out.append({"kind": "info", "text": "OK, back", "value": "Tap the picture, B top right"})
+			return out
 		"access":
 			return [
 				{"kind": "header", "text": "ACCESSIBILITY"},
@@ -80,6 +87,18 @@ static func page_rows(p: String) -> Array:
 		{"kind": "action", "key": "clear_progress", "text": "Clear progress", "danger": true},
 		{"kind": "action", "key": "clear_all", "text": "Clear all stored data", "danger": true},
 	]
+
+
+static func bind_text(action: String) -> String:
+	## The action's first key and first pad button, as glyphs, in columns.
+	var t := Controls.table()
+	var key := "-"
+	if not (t[action].keys as Array).is_empty():
+		var e := InputEventKey.new()
+		e.physical_keycode = t[action].keys[0]
+		key = Prompts.key_glyph(e)
+	var pad := "-" if (t[action].pads as Array).is_empty() else Prompts.pad_glyph(t[action].pads[0])
+	return key + " ".repeat(maxi(1, int((40 - Art.text_width(key)) / Art.text_width(" ")))) + pad
 
 
 static func fn_value(key: String) -> String:
@@ -182,7 +201,7 @@ func _init(p_page: String = "main") -> void:
 	panel.add_child(cursor)
 	note = Art.label("", Pal.TEXT_DIM)
 	note.position = Vector2(6, 166)
-	Prompts.watch(note, "{leftright} change   {cancel} back", "Tap a row, then tap it again to change it")
+	_set_note()
 	add_child(note)
 	sel = 1
 	_follow_sel()
@@ -239,6 +258,8 @@ func _refresh() -> void:
 				v.text = Prompts.text(r.value, r.get("touch", ""))
 			"fn":
 				v.text = fn_value(r.key)
+			"bind":
+				v.text = bind_text(r.key)
 				v.position.x = 140
 			_:
 				v.text = ""
@@ -299,6 +320,56 @@ func _next_row(from: int, d: int, held: bool) -> int:
 	return from
 
 
+func _capture(action: String) -> void:
+	## Wait for a key or pad button (or give up after CAPTURE_SECS), then for
+	## it to be released, so the press doesn't also act on the list. F11 and
+	## Alt combinations (fullscreen) are refused; a key already used by
+	## another action swaps with this one's old key (Controls.rebind).
+	confirm_open = true
+	capturing = action
+	capture_left = CAPTURE_SECS
+	Sfx.play("confirm")
+	Prompts.raw_press.connect(_on_raw_press)
+	while capturing != "" and capture_left > 0.0:
+		note.text = "Press a key or button for %s  (%d)" % [Controls.NAMES[action], ceili(capture_left)]
+		await get_tree().process_frame
+		capture_left -= get_process_delta_time()
+	Prompts.raw_press.disconnect(_on_raw_press)
+	capturing = ""
+	for i in 120:
+		if not Input.is_anything_pressed():
+			break
+		await get_tree().process_frame
+	await get_tree().process_frame
+	_set_note()
+	_refresh()
+	confirm_open = false
+
+
+func _on_raw_press(e: InputEvent) -> void:
+	if capturing == "":
+		return
+	if e is InputEventKey:
+		var code: int = e.physical_keycode
+		# F11 and Alt+Enter are fullscreen; keys with no physical code can't
+		# be saved reliably
+		if code == KEY_NONE or code == KEY_F11 or e.alt_pressed or code == KEY_ALT:
+			Sfx.play("miss")
+			return
+		Controls.rebind(capturing, "keys", code)
+	elif e is InputEventJoypadButton:
+		Controls.rebind(capturing, "pads", e.button_index)
+	else:
+		return
+	capturing = ""
+	Sfx.play("score", 1.2, -6.0)
+
+
+func _set_note() -> void:
+	Prompts.watch(note, "{accept} rebind   {cancel} back" if page == "controls" else "{leftright} change   {cancel} back",
+		"Tap a row, then tap it again to rebind it" if page == "controls" else "Tap a row, then tap it again to change it")
+
+
 func _open_page(key: String) -> void:
 	## A sub-page on top of this one; Back returns here.
 	confirm_open = true
@@ -318,7 +389,7 @@ func _flip(key: String) -> void:
 
 
 func _selectable(i: int) -> bool:
-	return rows[i].kind in ["slider", "toggle", "choice", "action", "fn", "page"]
+	return rows[i].kind in ["slider", "toggle", "choice", "action", "fn", "page", "bind"]
 
 
 func run() -> void:
@@ -369,7 +440,13 @@ func run() -> void:
 					_flip(r.key)
 					Sfx.play("confirm")
 				"action":
-					await _do_action(r.key)
+					if r.key == "reset_controls":
+						Controls.reset()
+						Sfx.play("confirm")
+					else:
+						await _do_action(r.key)
+				"bind":
+					await _capture(r.key)
 				"fn":
 					fn_step(r.key, 1, true)
 					Sfx.play("confirm")

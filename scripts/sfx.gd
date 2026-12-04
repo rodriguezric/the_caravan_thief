@@ -57,7 +57,7 @@ func _ready() -> void:
 		m.volume_db = -60.0
 		m.bus = "Music"
 		add_child(m)
-	muted_music = OS.get_environment("CT_MUTE") != ""
+	muted_music = Build.dev_env("CT_MUTE") != ""
 
 
 func _exit_tree() -> void:

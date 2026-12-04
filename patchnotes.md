@@ -1,5 +1,22 @@
 # Patch Notes
 
+## 2026-12-04 09:15 EST — `bugfix_build_text_via_build` (v0.11.22)
+
+The web version says your saves are kept in the browser; developer switches are ignored in release builds.
+
+- In the browser build, the Load / New Game slot list and Settings > STORED
+  DATA now say "Saves are kept in this browser only.", and Clear progress
+  mentions that clearing the site's data deletes them too.
+- The CT_* test switches and ./run_scene / ./faces arguments now only work
+  in debug builds; a release export ignores them. The window title is set
+  in code (the save folder keeps its name).
+- New `scripts/build.gd` (`Build`: is_web, is_mobile, saves_note,
+  window_title, dev_env, dev_args; CT_WEB=1 makes a debug run answer as
+  web); every environment / argument read in `game.gd`, `main.gd`,
+  `battle.gd`, `minigame.gd`, `sfx.gd`, `story_part.gd` goes through it;
+  `title_screen.gd` and `settings_screen.gd` show the note.
+- New autotest `CT_TEST=build` (with and without CT_WEB=1).
+
 ## 2026-12-04 09:10 EST — `bugfix_held_direction_repeat` (v0.11.21)
 
 Holding a direction scrolls through lists, so the whole game plays on a gamepad.

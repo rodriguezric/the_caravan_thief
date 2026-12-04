@@ -28,6 +28,9 @@ extends Node
 ##                    scrolling in Settings/Achievements, a tap-the-screen minigame
 ##   fullscreen       F11, Alt+Enter (over an open choice), the Settings row and
 ##                    the title corner button; window vs. setting vs. file
+##   build            build-dependent text (godot-jrpg-style platform text
+##                    rule 4): with CT_WEB=1 the slot picker and Settings say
+##                    saves stay in the browser; without it they don't
 ##   padplay          gamepad events only: held directions repeat on lists and
 ##                    stop at the end; a fresh press wraps (Settings, a choice,
 ##                    the shop, Achievements); B closes
@@ -574,6 +577,9 @@ func _run(scenario: String) -> void:
 		"padplay":
 			await _padplay_test()
 			get_tree().quit()
+		"build":
+			await _build_test()
+			get_tree().quit()
 		"help":
 			# every line the battle help bar can show, measured against its width
 			Game.new_run()
@@ -779,6 +785,42 @@ func _key(code: Key, pressed: bool, alt: bool = false) -> void:
 	e.pressed = pressed
 	e.alt_pressed = alt
 	Input.parse_input_event(e)
+
+
+func _build_test() -> void:
+	var fails := []
+	var web := Build.dev_env("CT_WEB") != ""
+	main.fade_rect.color.a = 0.0
+	if Build.is_web() != web:
+		fails.append("Build.is_web() is %s with CT_WEB=%s" % [Build.is_web(), web])
+	if (Build.saves_note() != "") != web:
+		fails.append("saves note '%s' on %s" % [Build.saves_note(), Build.describe()])
+	if get_tree().root.title != Build.window_title():
+		fails.append("window title '%s'" % get_tree().root.title)
+	var tag := "web" if web else "desktop"
+	var title := TitleScreen.new()
+	main.cine_layer.add_child(title)
+	var picker := func() -> void:
+		await title.pick_slot("Load which journey?", false)
+	picker.call()
+	await wait(0.4)
+	await shot("build_slots_" + tag)
+	var shown := title.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == Build.saves_note() and l.text != "")
+	if shown != web:
+		fails.append("slot picker shows the browser note: %s" % shown)
+	title.queue_free()
+	var scr := SettingsScreen.new()
+	main.cine_layer.add_child(scr)
+	scr.sel = scr.rows.size() - 1
+	scr._follow_sel()
+	scr._refresh()
+	await wait(0.3)
+	await shot("build_settings_" + tag)
+	var row := scr.rows.any(func(r: Dictionary) -> bool: return r.get("text", "") == Build.saves_note() and r.text != "")
+	if row != web:
+		fails.append("Settings shows the browser note: %s" % row)
+	scr.queue_free()
+	print("[auto] build %s (%s)%s" % ["PASS" if fails.is_empty() else "FAIL", Build.describe(), "" if fails.is_empty() else ": " + "; ".join(fails)])
 
 
 func _pad(button: JoyButton, pressed: bool) -> void:

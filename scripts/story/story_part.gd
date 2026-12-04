@@ -38,7 +38,7 @@ func autoplay() -> void:
 
 func explore_extras() -> bool:
 	## Automated runs with CT_EXPLORE=1 also poke at the optional things.
-	return OS.get_environment("CT_EXPLORE") != ""
+	return Build.dev_env("CT_EXPLORE") != ""
 
 
 func push_back(tiles: int = 1) -> void:

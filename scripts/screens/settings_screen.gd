@@ -57,6 +57,7 @@ func _init() -> void:
 		{"kind": "info", "text": "Run", "value": "{run}", "touch": "Push the stick far"},
 		{"kind": "info", "text": "Skip read lines", "value": "Hold {run} in dialog", "touch": "Push the stick far in dialog"},
 		{"kind": "header", "text": "STORED DATA"},
+	] + ([{"kind": "info", "text": Build.saves_note(), "value": ""}] if Build.saves_note() != "" else []) + [
 		{"kind": "action", "key": "reset_settings", "text": "Reset settings to defaults"},
 		{"kind": "action", "key": "clear_progress", "text": "Clear progress", "danger": true},
 		{"kind": "action", "key": "clear_all", "text": "Clear all stored data", "danger": true},
@@ -282,6 +283,8 @@ func _do_action(key: String) -> void:
 			q = "Reset volume, motion, shake, text and battle speed to their defaults? Your progress is not touched."
 		"clear_progress":
 			q = "Clear progress? This deletes every saved journey, every ending, legacy record, record and achievement. Settings stay."
+			if Build.is_web():
+				q += " (Clearing this site's data in the browser deletes them too.)"
 		"clear_all":
 			q = "Clear ALL stored data? Progress, achievements, records AND settings will be deleted."
 	var c: int = await d.ask(q, ["No, keep it", "Yes, delete"], "", {"box": "red_box" if key != "reset_settings" else "box"})

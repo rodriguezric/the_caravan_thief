@@ -615,13 +615,13 @@ func _auto_turn(u: BattleUnit) -> Dictionary:
 	## Automated runs: CT_ACT=<act id> uses that ACT when offered; Rook uses
 	## the blade's arts when CT_SWORD is set; otherwise everyone attacks.
 	await wait(0.15)
-	var want := OS.get_environment("CT_ACT")
+	var want := Build.dev_env("CT_ACT")
 	for a in _act_list(u):
 		if a.id in want.split(","):
 			print("[auto] act: ", a.id)
 			var tgt: BattleUnit = living(enemies)[0] if a.get("target", "") == "enemy" else null
 			return await _execute(u, {"cmd": "act", "act": a, "target": tgt})
-	if u.id == "rook" and Game.flag("has_sword") and OS.get_environment("CT_SWORD") != "" and not u.has("sealed"):
+	if u.id == "rook" and Game.flag("has_sword") and Build.dev_env("CT_SWORD") != "" and not u.has("sealed"):
 		if fk_charges > 0 and not foreknown:
 			await foreknowledge(u)
 		var arts := _sword_list(u)

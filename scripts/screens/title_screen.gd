@@ -186,6 +186,10 @@ func pick_slot(heading: String, for_new: bool) -> int:
 		detail.text = "A new journey starts here" if info.is_empty() else "%s - %s - saved %s" % [info.act.split(":")[0], info.place, Game.date(info.saved)]
 		detail.position = Vector2(160 - Art.text_width(detail.text) / 2.0, m.position.y + m.size.y + 3))
 	m.moved.emit(m.index)
+	if Build.saves_note() != "":
+		var where := Art.shadow_label(Build.saves_note(), Pal.TEXT_DIM)
+		where.position = Vector2(160 - Art.text_width(where.text) / 2.0, m.position.y + m.size.y + 15)
+		box.add_child(where)
 	# the title's own menu (absent when the list is opened on its own, as the
 	# touch_screens test does) steps aside while the slots are up
 	for n in [menu, save_line]:

@@ -78,14 +78,14 @@ func _ready() -> void:
 	story = Story.new()
 	add_child(story)
 	Sfx.prerender(["title", "camp", "battle", "victory", "road"])
-	if OS.get_environment("CT_TEST") != "" and not Engine.has_meta("ct_skip_opening"):
+	if Build.dev_env("CT_TEST") != "" and not Engine.has_meta("ct_skip_opening"):
 		# the autotest lives on the root so it survives a scene reload
 		if get_tree().root.get_node_or_null("Autotest") == null:
 			var at: Node = load("res://tools/autotest.gd").new()
 			at.name = "Autotest"
 			get_tree().root.add_child.call_deferred(at)
 		return
-	if "--faces" in OS.get_cmdline_user_args():
+	if "--faces" in Build.dev_args():
 		# ./faces: the character / expression viewer (tools/face_viewer.gd)
 		Game.testing = true
 		cine_layer.add_child(load("res://tools/face_viewer.gd").new())
@@ -117,7 +117,7 @@ func boot() -> void:
 
 
 func _arg(prefix: String) -> String:
-	for a in OS.get_cmdline_user_args():
+	for a in Build.dev_args():
 		if a.begins_with(prefix):
 			return a.substr(prefix.length())
 	return ""

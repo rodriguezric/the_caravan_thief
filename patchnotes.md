@@ -1,5 +1,21 @@
 # Patch Notes
 
+## 2026-12-03 20:41 EST — `bugfix_eyebrows_on_every_face` (v0.11.16)
+
+Every face now has eyebrows, shaped by the mood.
+
+- Brows used to appear only in a few moods, as single skin-shade pixels.
+  Every face now has a three-pixel brow flush on each eye, with a tail past
+  the outer edge, coloured from the hair (darkened so light hair still
+  reads; bald faces get a soft dark brow). Mood shapes it: level when calm,
+  inner ends up when sad, worried or scared, slanted down when angry or
+  determined, lifted a row in shock.
+- Two brow types: straight, and arched (the tail a pixel lower) for Mara,
+  Dosha and the townswomen and pilgrims. A spec's own `brows` key wins.
+- `scripts/art_people.gd`: `BROW_SHAPES`, `BROW_MOOD`, `_brow()`,
+  `_brow_type()`, called from `_face()` for every eye.
+  `scripts/data.gd`: `fem` on Mara and Dosha.
+
 ## 2026-12-03 20:40 EST — `bugfix_choice_option_overflow_warning` (v0.11.15)
 
 Choice options are now checked to fit on one line.

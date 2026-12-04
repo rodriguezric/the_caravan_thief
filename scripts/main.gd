@@ -112,6 +112,7 @@ func boot() -> void:
 		title()
 		return
 	await company_splash()
+	await CrashGuard.notice_previous(self)
 	await opening()
 	title()
 

@@ -159,15 +159,14 @@ func run() -> void:
 			remove_from_group("tap_targets")
 			return
 		var old := page
-		if Input.is_action_just_pressed("right"):
-			page = (page + 1) % PAGES.size()
-		elif Input.is_action_just_pressed("left"):
-			page = (page + PAGES.size() - 1) % PAGES.size()
-		elif Input.is_action_just_pressed("down") and scroll < lines.size() - 13:
+		page = Nav.step(page, PAGES.size(), "left", "right")
+		if old != page:
+			pass
+		elif Nav.pressed("down") and scroll < lines.size() - 13:
 			scroll += 1
 			Sfx.play("tick")
 			_draw_lines()
-		elif Input.is_action_just_pressed("up") and scroll > 0:
+		elif Nav.pressed("up") and scroll > 0:
 			scroll -= 1
 			Sfx.play("tick")
 			_draw_lines()

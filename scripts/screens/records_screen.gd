@@ -127,10 +127,7 @@ func run() -> void:
 		elif Input.is_action_pressed("up"):
 			scroll_by(-90.0 * get_process_delta_time())
 		var old := page
-		if Input.is_action_just_pressed("right"):
-			page = (page + 1) % PAGES.size()
-		elif Input.is_action_just_pressed("left"):
-			page = (page + PAGES.size() - 1) % PAGES.size()
+		page = Nav.step(page, PAGES.size(), "left", "right")
 		if old != page:
 			Sfx.play("blip")
 			_fill()

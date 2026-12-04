@@ -254,11 +254,10 @@ func run() -> void:
 		if Input.is_action_just_pressed("cancel"):
 			Sfx.play("cancel")
 			return
-		if Input.is_action_just_pressed("left"):
-			_switch((cat + keys.size() - 1) % keys.size())
-		elif Input.is_action_just_pressed("right"):
-			_switch((cat + 1) % keys.size())
-		elif Input.is_action_just_pressed("up"):
+		var c := Nav.step(cat, keys.size(), "left", "right")
+		if c != cat:
+			_switch(c)
+		elif Nav.pressed("up"):
 			_move(-1)
-		elif Input.is_action_just_pressed("down"):
+		elif Nav.pressed("down"):
 			_move(1)

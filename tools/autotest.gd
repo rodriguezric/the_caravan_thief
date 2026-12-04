@@ -28,6 +28,9 @@ extends Node
 ##                    scrolling in Settings/Achievements, a tap-the-screen minigame
 ##   fullscreen       F11, Alt+Enter (over an open choice), the Settings row and
 ##                    the title corner button; window vs. setting vs. file
+##   padplay          gamepad events only: held directions repeat on lists and
+##                    stop at the end; a fresh press wraps (Settings, a choice,
+##                    the shop, Achievements); B closes
 ##   prompts          settings and minigame cards under keys, each pad family
 ##                    and touch; real events switch the scheme; a rebind shows
 
@@ -568,6 +571,9 @@ func _run(scenario: String) -> void:
 		"prompts":
 			await _prompts_test()
 			get_tree().quit()
+		"padplay":
+			await _padplay_test()
+			get_tree().quit()
 		"help":
 			# every line the battle help bar can show, measured against its width
 			Game.new_run()
@@ -773,6 +779,146 @@ func _key(code: Key, pressed: bool, alt: bool = false) -> void:
 	e.pressed = pressed
 	e.alt_pressed = alt
 	Input.parse_input_event(e)
+
+
+func _pad(button: JoyButton, pressed: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = button
+	e.pressed = pressed
+	Input.parse_input_event(e)
+
+
+func _pad_tap(button: JoyButton) -> void:
+	_pad(button, true)
+	await wait(0.06)
+	_pad(button, false)
+	await wait(0.12)
+
+
+func _pad_hold(button: JoyButton, secs: float) -> void:
+	_pad(button, true)
+	await wait(secs)
+	_pad(button, false)
+	await wait(0.12)
+
+
+func _padplay_test() -> void:
+	## CT_TEST=padplay (godot-jrpg-style options rule 6): holding a direction
+	## repeats on every list (0.35 s, then every 0.08 s) and stops at the end;
+	## a fresh press wraps. Gamepad events only. PASS/FAIL line.
+	var fails := []
+	Game.new_run()
+	_preset()
+	main.fade_rect.color.a = 0.0
+	# Settings: a 2 s hold reaches the last row and stays; a press wraps
+	var scr := SettingsScreen.new()
+	main.cine_layer.add_child(scr)
+	var runner := func() -> void:
+		await scr.run()
+	runner.call()
+	await wait(0.3)
+	var last := -1
+	for i in scr.rows.size():
+		if scr._selectable(i):
+			last = i
+	var first := scr.sel
+	await _pad_hold(JOY_BUTTON_DPAD_DOWN, 0.2)
+	if scr.sel == first:
+		fails.append("settings: one press didn't move")
+	await _pad_hold(JOY_BUTTON_DPAD_DOWN, 2.5)
+	await shot("pad_settings_end")
+	if scr.sel != last:
+		fails.append("settings: holding Down ended on row %d, not the last (%d)" % [scr.sel, last])
+	await _pad_tap(JOY_BUTTON_DPAD_DOWN)
+	if scr.sel != first:
+		fails.append("settings: a fresh Down at the end went to %d, not back to %d" % [scr.sel, first])
+	await _pad_tap(JOY_BUTTON_DPAD_UP)
+	if scr.sel != last:
+		fails.append("settings: a fresh Up at the top went to %d, not the last row (%d)" % [scr.sel, last])
+	await _pad_hold(JOY_BUTTON_DPAD_UP, 0.25)
+	if scr.sel >= last:
+		fails.append("settings: a short Up from the last row didn't move (%d)" % scr.sel)
+	await _pad_tap(JOY_BUTTON_B)
+	await wait(0.3)
+	if is_instance_valid(scr) and scr.is_inside_tree() and not scr.is_queued_for_deletion():
+		scr.queue_free()
+	# a choice (Menu): hold Down to the last option, press wraps to the first
+	var d: DialogBox = main.dialog
+	var picked := {"v": -2}
+	var asker := func() -> void:
+		picked.v = await d.ask("Which?", ["One", "Two", "Three", "Four", "Five"])
+	asker.call()
+	await wait(1.2)
+	var m: Menu = null
+	for n in d.find_children("*", "Menu", true, false):
+		m = n
+	if m == null:
+		fails.append("choice: no Menu found")
+	else:
+		await _pad_hold(JOY_BUTTON_DPAD_DOWN, 1.2)
+		if m.index != 4:
+			fails.append("choice: holding Down ended on %d, not 4" % m.index)
+		await shot("pad_choice_end")
+		await _pad_tap(JOY_BUTTON_DPAD_DOWN)
+		if m.index != 0:
+			fails.append("choice: a fresh Down at the end went to %d, not 0" % m.index)
+		await _pad_tap(JOY_BUTTON_DPAD_UP)
+		if m.index != 4:
+			fails.append("choice: a fresh Up at the top went to %d, not 4" % m.index)
+		await _pad_tap(JOY_BUTTON_A)
+		await wait(0.4)
+		if picked.v != 4:
+			fails.append("choice: A picked %d, not 4" % picked.v)
+	# the shop's list
+	Game.run.vars["coin"] = 30
+	var shop := ShopWindow.new(main.story.acts.act2.DOSHA_STOCK, "dosha")
+	main.cine_layer.add_child(shop)
+	var shop_done := {}
+	var shopper := func() -> void:
+		await shop.run()
+		shop_done.ok = true
+	shopper.call()
+	await wait(0.4)
+	await _pad_hold(JOY_BUTTON_DPAD_DOWN, 1.5)
+	if shop.index != shop.rows.size() - 1:
+		fails.append("shop: holding Down ended on %d of %d" % [shop.index, shop.rows.size()])
+	await shot("pad_shop_end")
+	var cat0: int = shop.cat
+	await _pad_hold(JOY_BUTTON_DPAD_RIGHT, 1.5)
+	if shop.cat != shop.TABS.size() - 1:
+		fails.append("shop: holding Right ended on tab %d" % shop.cat)
+	await _pad_tap(JOY_BUTTON_DPAD_RIGHT)
+	if shop.cat != cat0:
+		fails.append("shop: a fresh Right on the last tab went to %d, not %d" % [shop.cat, cat0])
+	await _pad_tap(JOY_BUTTON_B)
+	await wait(0.4)
+	if not shop_done.get("ok", false):
+		fails.append("shop: B didn't close it")
+	shop.queue_free()
+	# Achievements grid
+	var ach := AchievementsScreen.new()
+	main.cine_layer.add_child(ach)
+	var achr := func() -> void:
+		await ach.run()
+	achr.call()
+	await wait(0.4)
+	if ach.on_tabs:
+		await _pad_tap(JOY_BUTTON_DPAD_DOWN)
+	await _pad_hold(JOY_BUTTON_DPAD_DOWN, 2.0)
+	var bottom: int = ach.sel
+	await _pad_hold(JOY_BUTTON_DPAD_UP, 2.0)
+	if ach.on_tabs or ach.sel >= ach.COLS:
+		fails.append("achievements: holding Up ended on tabs=%s sel=%d (should stop on the top row)" % [ach.on_tabs, ach.sel])
+	if bottom < ach.COLS and ach.list.size() > ach.COLS:
+		fails.append("achievements: holding Down didn't leave the top row (%d)" % bottom)
+	await _pad_tap(JOY_BUTTON_DPAD_UP)
+	if not ach.on_tabs:
+		fails.append("achievements: a fresh Up on the top row didn't go to the tabs")
+	await _pad_tap(JOY_BUTTON_B)
+	await wait(0.3)
+	if is_instance_valid(ach) and ach.is_inside_tree():
+		ach.queue_free()
+	print("[auto] padplay %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
 
 
 func _prompts_test() -> void:

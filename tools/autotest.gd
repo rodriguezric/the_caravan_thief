@@ -546,6 +546,9 @@ func _run(scenario: String) -> void:
 		"shop":
 			await _shop_test()
 			get_tree().quit()
+		"maps":
+			await _maps_test()
+			get_tree().quit()
 		"balance":
 			# each key fight several times with a sensible autopilot
 			var cases := [
@@ -638,6 +641,66 @@ func _tap_game(p: Vector2) -> void:
 	await get_tree().process_frame
 	_finger(_to_window(p), false)
 	await wait(0.25)
+
+
+func _maps_test() -> void:
+	## CT_TEST=maps (godot-jrpg-style 7b2): every event and prop event on
+	## every field map has a walkable floor tile beside it, in the map's main
+	## walkable area, from which facing it finds it. Prints a PASS/FAIL line.
+	Game.new_run()
+	_preset()
+	var maps := [["act1", "waystation_map", "P1", []], ["act1", "saltway_map", "S1", []], ["act1", "camp_map", "S2", []],
+		["act1", "wagon_map", "S3", []], ["act2", "rookery_map", "S4", [true]], ["act2", "rookery_map", "S8", [false]],
+		["act2", "kesh_map", "S5", []], ["act2", "hillcamp_map", "S6", []], ["act2", "shrine_map", "S7", []],
+		["act3", "gorge_map", "S9", []], ["act3", "pass_map", "S10", []]]
+	var bad := []
+	var n_events := 0
+	for m in maps:
+		Game.run.scene = m[2]
+		var act: Node = main.story.acts[m[0]]
+		main.story.part = act
+		var def: Dictionary = act.callv(m[1], m[3])
+		var w: World = main.load_map(def, Vector2i(1, 1), 0)
+		await get_tree().process_frame
+		# the main walkable area: the largest connected run of open floor
+		var region := {}
+		var seen := {}
+		for y in w.th:
+			for x in w.tw:
+				var t := Vector2i(x, y)
+				if w.solid.has(t) or seen.has(t):
+					continue
+				var comp := {t: true}
+				var q := [t]
+				seen[t] = true
+				while not q.is_empty():
+					var c: Vector2i = q.pop_front()
+					for dv in World.STEPS:
+						var nt: Vector2i = c + dv
+						if nt.x >= 0 and nt.y >= 0 and nt.x < w.tw and nt.y < w.th and not w.solid.has(nt) and not seen.has(nt):
+							seen[nt] = true
+							comp[nt] = true
+							q.append(nt)
+				if comp.size() > region.size():
+					region = comp
+		var ids := {}
+		for t in w.events:
+			ids[str((w.events[t] as Dictionary).get("id", "?"))] = true
+		for id in ids:
+			n_events += 1
+			var start: Vector2i = region.keys()[0]
+			var r := w.approach(id, start)
+			if r.is_empty():
+				bad.append("%s: event %s can't be faced from the walkable floor" % [def.id, id])
+				continue
+			w.player.position = w.tile_center(r.goal)
+			w.player.face(r.face)
+			var tgt = w._target_in_front()
+			if not (tgt is Dictionary and str(tgt.get("id", "")) == id):
+				bad.append("%s: event %s at %s facing %d isn't what OK finds" % [def.id, id, r.goal, r.face])
+	for b in bad:
+		print("[auto] maps BAD ", b)
+	print("[auto] maps %s: %d maps, %d events, %d unreachable" % ["PASS" if bad.is_empty() else "FAIL", maps.size(), n_events, bad.size()])
 
 
 func _shop_test() -> void:

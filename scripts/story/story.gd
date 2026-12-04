@@ -410,6 +410,34 @@ func spawn(who: String, tile: Vector2i, d: int = 0, extra: Dictionary = {}) -> A
 	return act
 
 
+func auto_use(id: String) -> bool:
+	## Autoplay uses an event the way a player does: walks Rook up to it over
+	## open floor, faces it, and looks for it in front of him with the same
+	## lookup an OK press uses, then runs it. push_errors if it can't be
+	## reached or the press wouldn't find it, so an unusable door or
+	## examine spot fails the playthrough (godot-jrpg-style 7b2).
+	if w == null or not is_instance_valid(w):
+		return false
+	var r := w.approach(id, w.tile_of(w.player.position))
+	if r.is_empty():
+		push_error("auto_use: event %s on %s can't be reached from %s" % [id, w.def.get("id", "?"), w.tile_of(w.player.position)])
+		return false
+	if not r.path.is_empty():
+		await w.player.walk_to(r.path, 70.0)
+	if not is_instance_valid(w):
+		return false
+	w.player.scripted = false
+	w.player.moving = false
+	w.player.face(r.face)
+	await wait(0.1)
+	var tgt = w._target_in_front()
+	if not (tgt is Dictionary and str(tgt.get("id", "")) == id):
+		push_error("auto_use: OK at %s facing %d didn't find %s on %s" % [r.goal, r.face, id, w.def.get("id", "?")])
+		return false
+	await w.handler.examine(tgt)
+	return true
+
+
 # --------------------------------------------------------------- entrances --
 ## Nobody pops into view. Whoever is simply there when a scene opens goes in
 ## the map's npcs (or a vignette's cast) and fades in with the picture. Anyone

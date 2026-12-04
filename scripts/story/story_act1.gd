@@ -1411,7 +1411,7 @@ func autoplay() -> void:
 				return
 			w.stealth = false
 			if explore_extras() and not Game.flag("looted"):
-				await _s2_examine({"id": "stores"})
+				await s.auto_use("stores")
 			if not Game.flag("approached"):
 				w.player.position = w.tile_center(Vector2i(26, 10))
 				await _s2_trigger("approach")
@@ -1419,5 +1419,5 @@ func autoplay() -> void:
 				await _s2_lock()
 		"S3":
 			if explore_extras() and not Game.has_item("ledger"):
-				await _s3_examine({"id": "desk"})
-			await _s3_examine({"id": "chest"})
+				await s.auto_use("desk")
+			await s.auto_use("chest")

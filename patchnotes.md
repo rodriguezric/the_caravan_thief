@@ -1,5 +1,23 @@
 # Patch Notes
 
+## 2026-12-03 19:05 EST — `bugfix_door_and_event_reachability_checks` (v0.11.10)
+
+Every door and examinable spot is now checked to be reachable, and autoplay uses them the way a player does.
+
+- Events on a door tile now answer on the wall below the door too, so a
+  door up in a wall face can always be used from the floor in front of it.
+- Autoplay walks Rook up to the desk, the chest, the stores, the poster, the
+  altar and the cliff and checks that pressing OK there finds them, instead
+  of jumping straight into their scenes; a spot the player couldn't use now
+  fails the playthrough with an `auto_use` error.
+- New `CT_TEST=maps` autotest: every event on all 11 field maps must be
+  faceable from the map's main walkable floor (now: 33 events, 0
+  unreachable).
+- `scripts/world.gd`: `event_tiles()`, `approach()`, `STEPS`; events and prop
+  events register through `event_tiles()`. `scripts/story/story.gd`:
+  `auto_use()`. `scripts/story/story_act1/2/3.gd`: autoplay uses
+  `auto_use()`. `tools/autotest.gd`: `_maps_test()`.
+
 ## 2026-12-03 18:55 EST — `bugfix_scene_entrances_and_exits` (v0.11.9)
 
 Nobody pops into or out of view any more: arrivals walk in, departures walk out.

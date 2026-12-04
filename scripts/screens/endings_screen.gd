@@ -42,8 +42,9 @@ func _init() -> void:
 	body = Control.new()
 	body.position = Vector2(10, 4)
 	panel.add_child(body)
-	var keys := Art.shadow_label("Left/Right page   Up/Down scroll   X back", Pal.TEXT_DIM)
+	var keys := Art.shadow_label("", Pal.TEXT_DIM)
 	keys.position = Vector2(6, 166)
+	Prompts.watch(keys, "{leftright} page   {updown} scroll   {cancel} back", "Tap a tab to turn the page, drag to scroll")
 	add_child(keys)
 	_fill()
 

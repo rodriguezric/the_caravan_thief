@@ -138,7 +138,8 @@ func scene_p1() -> Variant:
 	await s.say("fen", "Work, then. Ollo's caravan broke a wheel two miles down the Saltway. Go and have a look.", "")
 	fen.gesture("point", 1.0)
 	await s.say("fen", "Look, Rook. Just look. Come back and tell me what you saw.", "")
-	await s.say("", "Arrows or WASD to move, Z to talk and look at things, Shift to run, X for the menu. The road is to the east.", "", {"color": Pal.CANDLE.lerp(Pal.WHITE, 0.4)})
+	await s.say("", Prompts.text("{move} to move, {accept} to talk and look at things, {run} to run, {cancel} for the menu. The road is to the east.",
+		"Push the stick to move (push it far to run), tap to talk and look at things, MENU for the menu. The road is to the east."), "", {"color": Pal.CANDLE.lerp(Pal.WHITE, 0.4)})
 	wick.info["wander"] = true
 	s.walk("fen", [Vector2i(8, 5)], 26.0)
 	fen.set_pose("walk")

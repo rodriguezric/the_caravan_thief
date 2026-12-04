@@ -926,7 +926,8 @@ func _s6_search() -> void:
 	await s.sneak("player", [Vector2i(13, 6), Vector2i(17, 7)])
 	r.face(0)
 	var res := await s.minigame("pickpocket", {"mark": "mara", "item": "Mara's pack", "skill": Game.v("finesse") / 10.0 + 0.25, "bg": "campfire", "keep_music": true,
-		"title": "HER THINGS", "help": "Hold Z to ease the pack open. When she stirs (the eye fills red), stop. Three stirs and she wakes."})
+		"title": "HER THINGS", "help": "Hold {accept} to ease the pack open. When she stirs (the eye fills red), stop. Three stirs and she wakes.",
+		"help_touch": "Hold the screen to ease the pack open. When she stirs (the eye fills red), let go. Three stirs and she wakes."})
 	if res.get("success", false):
 		Game.add("finesse", 1)
 		Game.give_item("letter")

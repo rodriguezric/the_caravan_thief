@@ -26,6 +26,10 @@ extends Node
 ##                    Leave); prints PASS or FAIL lines
 ##   touch            by touch: the field layout, the lock watchdog, drag
 ##                    scrolling in Settings/Achievements, a tap-the-screen minigame
+##   fullscreen       F11, Alt+Enter (over an open choice), the Settings row and
+##                    the title corner button; window vs. setting vs. file
+##   prompts          settings and minigame cards under keys, each pad family
+##                    and touch; real events switch the scheme; a rebind shows
 
 var out := ""
 var main: Node
@@ -561,6 +565,9 @@ func _run(scenario: String) -> void:
 		"fullscreen":
 			await _fullscreen_test()
 			get_tree().quit()
+		"prompts":
+			await _prompts_test()
+			get_tree().quit()
 		"help":
 			# every line the battle help bar can show, measured against its width
 			Game.new_run()
@@ -766,6 +773,113 @@ func _key(code: Key, pressed: bool, alt: bool = false) -> void:
 	e.pressed = pressed
 	e.alt_pressed = alt
 	Input.parse_input_event(e)
+
+
+func _prompts_test() -> void:
+	## CT_TEST=prompts (godot-jrpg-style platform text rules 1-3): the same
+	## screens under keys, each pad family and touch (screenshots), every
+	## watched prompt rewritten on a scheme change and fitting the screen,
+	## real key / pad / touch events switching the scheme, and a rebind
+	## showing up in the prompt. PASS/FAIL line.
+	var fails := []
+	Game.new_run()
+	_preset()
+	main.fade_rect.color.a = 0.0
+	var scr := SettingsScreen.new()
+	main.cine_layer.add_child(scr)
+	scr.sel = scr.rows.size() - 4
+	scr._follow_sel()
+	var mg := Minigame.create("lockpick", {})
+	var schemes := [["keys", "xbox"], ["pad", "xbox"], ["pad", "ps"], ["pad", "switch"], ["pad", "deck"], ["touch", "xbox"]]
+	var seen := {}
+	for sc in schemes:
+		Prompts.set_scheme_for_test(sc[0], sc[1])
+		await wait(0.4)
+		var tag := "%s_%s" % sc if sc[0] == "pad" else str(sc[0])
+		await shot("prompts_settings_" + tag)
+		# every watched prompt fits the 320 px screen (the minigame card's
+		# box is 240 wide, centred on 160)
+		for w in Prompts._watched:
+			var l = (w[0] as WeakRef).get_ref()
+			if l == null or not is_instance_valid(l) or not (l as Label).is_visible_in_tree():
+				continue
+			var wpx := Art.text_width((l as Label).text)
+			if wpx > 300:
+				fails.append("%s: '%s' is %d px" % [tag, (l as Label).text, wpx])
+				print("[auto] help overflows (%d px, %s): %s" % [wpx, tag, (l as Label).text])
+		seen[tag] = scr.note.text
+	scr.queue_free()
+	await wait(0.2)
+	mg.queue_free()
+	for sc in schemes:
+		Prompts.set_scheme_for_test(sc[0], sc[1])
+		for kind in ["lockpick", "loot"]:
+			var g := Minigame.create(kind, {})
+			main.cine_layer.add_child(g)
+			var show := func() -> void:
+				await g._title_card()
+			show.call()
+			await wait(0.3)
+			await shot("prompts_%s_%s" % [kind, "%s_%s" % sc if sc[0] == "pad" else str(sc[0])])
+			g.queue_free()
+			await wait(0.05)
+	# the same note differs between keys, pad families and touch
+	for a in ["pad_xbox", "pad_ps", "touch"]:
+		if seen.get(a, "") == seen.get("keys", "") or seen.get(a, "") == "":
+			fails.append("settings note didn't change for %s: '%s'" % [a, seen.get(a, "")])
+	if seen.get("pad_xbox", "") == seen.get("pad_ps", ""):
+		fails.append("xbox and playstation prompts are the same")
+	# literal key names never come out of a prompt
+	for t in ["{accept}", "{cancel}", "{run}", "{move}", "{leftright}", "{updown}"]:
+		for sc in schemes:
+			Prompts.set_scheme_for_test(sc[0], sc[1])
+			var out := Prompts.text(t)
+			if out.contains("{") or out == t.trim_prefix("{").trim_suffix("}"):
+				fails.append("%s in %s came out as '%s'" % [t, sc, out])
+	# real events switch the scheme
+	Prompts.set_scheme_for_test("keys")
+	var jb := InputEventJoypadButton.new()
+	jb.button_index = JOY_BUTTON_A
+	jb.pressed = true
+	Input.parse_input_event(jb)
+	await wait(0.1)
+	if Prompts.scheme != "pad":
+		fails.append("a pad button didn't switch to pad (%s)" % Prompts.scheme)
+	jb = jb.duplicate()
+	jb.pressed = false
+	Input.parse_input_event(jb)
+	_finger(_to_window(Vector2(160, 90)), true)
+	await wait(0.1)
+	_finger(_to_window(Vector2(160, 90)), false)
+	if Prompts.scheme != "touch":
+		fails.append("a touch didn't switch to touch (%s)" % Prompts.scheme)
+	_key(KEY_DOWN, true)
+	await wait(0.1)
+	_key(KEY_DOWN, false)
+	if Prompts.scheme != "keys":
+		fails.append("a key didn't switch to keys (%s)" % Prompts.scheme)
+	# a rebind shows up in the prompt
+	var before := Prompts.text("{accept}")
+	var first: InputEvent = null
+	for e in InputMap.action_get_events("accept"):
+		if e is InputEventKey:
+			first = e
+			break
+	var evs := InputMap.action_get_events("accept")
+	InputMap.action_erase_events("accept")
+	var c := InputEventKey.new()
+	c.physical_keycode = KEY_C
+	InputMap.action_add_event("accept", c)
+	for e in evs:
+		if e != first:
+			InputMap.action_add_event("accept", e)
+	var after := Prompts.text("{accept}")
+	if after == before or after != Glyphs.char_for("key_C"):
+		fails.append("rebinding accept to C: prompt '%s' -> '%s'" % [before, after])
+	InputMap.action_erase_events("accept")
+	for e in evs:
+		InputMap.action_add_event("accept", e)
+	print("[auto] prompts %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
 
 
 func _fullscreen_test() -> void:

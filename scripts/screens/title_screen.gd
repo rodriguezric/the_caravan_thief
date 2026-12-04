@@ -122,8 +122,9 @@ func run() -> String:
 		save_line.text = Game.save_summary() if keys[i] == "continue" else ""
 		save_line.position = Vector2(160 - Art.text_width(save_line.text) / 2.0, menu.position.y + menu.size.y + 3))
 	menu.moved.emit(menu.index)
-	var kl := Art.label("Arrows move   Z ok   X back", Pal.TEXT_DIM)
-	kl.position = Vector2(314 - Art.text_width(kl.text), 168)
+	var kl := Art.label("", Pal.TEXT_DIM)
+	kl.position.y = 168
+	Prompts.watch(kl, "{updown} move   {accept} ok   {cancel} back", "Tap a choice", NAN, 314)
 	add_child(kl)
 	while true:
 		var r := await menu.ask()

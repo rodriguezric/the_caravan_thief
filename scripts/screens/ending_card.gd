@@ -68,8 +68,9 @@ func _ready() -> void:
 	var found := Art.label("%d / %d endings found" % [Game.endings_found(), Data.ENDINGS.size()], Pal.TEXT_DIM)
 	found.position = Vector2(160 - Art.text_width(found.text) / 2.0, y + 22)
 	add_child(found)
-	var keys := Art.label("Z  return to title", Pal.TEXT_DIM)
-	keys.position = Vector2(314 - Art.text_width(keys.text), 168)
+	var keys := Art.label("", Pal.TEXT_DIM)
+	keys.position.y = 168
+	Prompts.watch(keys, "{accept}  return to title", "Tap to return to title", NAN, 314)
 	add_child(keys)
 
 

@@ -45,8 +45,9 @@ func _init() -> void:
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.modulate.a = 0.0
 	add_child(words)
-	skip_l = Art.label("Z  skip", Pal.TEXT_DIM)
-	skip_l.position = Vector2(276, 166)
+	skip_l = Art.label("", Pal.TEXT_DIM)
+	skip_l.position.y = 166
+	Prompts.watch(skip_l, "{accept}  skip", "Tap to skip", NAN, 314)
 	add_child(skip_l)
 
 

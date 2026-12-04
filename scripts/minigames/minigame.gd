@@ -15,8 +15,12 @@ var hud: Control
 var running := false
 var id := "minigame"
 var title_text := "MINIGAME"
+## Title-card help and key lines, with {tokens} (see Prompts), and what
+## they say instead when playing by touch ("" = work it out from the layout).
 var help_text := ""
+var help_touch := ""
 var keys_text := ""
+var keys_touch := ""
 var bg_name := "ink"
 var song := "minigame"
 var keep_song := false
@@ -117,7 +121,7 @@ func play() -> Dictionary:
 
 func _title_card() -> void:
 	var box := Art.make_box("gold_box")
-	var lines: Array = Art.wrap(help_text, 220)
+	var lines: Array = Art.wrap(Prompts.text(help_text, help_touch), 220)
 	box.size = Vector2(240, 44 + lines.size() * 10)
 	box.position = Vector2(40, 90 - box.size.y / 2.0)
 	box.z_index = 50
@@ -135,10 +139,10 @@ func _title_card() -> void:
 		l.position = Vector2(10, y)
 		box.add_child(l)
 		y += 10
-	var k := Art.label(keys_text + "      Z start", Pal.TEXT_DIM)
-	if Game.touch_active and TOUCH_KEYS.has(touch_layout):
-		k.text = TOUCH_KEYS[touch_layout] + "      Tap to start"
-	k.position = Vector2(120 - Art.text_width(k.text) / 2.0, y + 4)
+	var k := Art.label("", Pal.TEXT_DIM)
+	k.position.y = y + 4
+	var by_touch: String = keys_touch if keys_touch != "" else TOUCH_KEYS.get(touch_layout, "")
+	Prompts.watch(k, keys_text + "      {accept} start", (by_touch + "      Tap to start") if by_touch != "" else "Tap to start", 120)
 	box.add_child(k)
 	box.pivot_offset = box.size / 2.0
 	box.scale = Vector2(1, 0.2)

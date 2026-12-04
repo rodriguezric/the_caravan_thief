@@ -86,9 +86,10 @@ func _ready() -> void:
 		il.clip_text = true
 		panel.add_child(il)
 		y += 10
-	var keys := Art.label("Z continue", Pal.TEXT_DIM)
+	var keys := Art.label("", Pal.TEXT_DIM)
 	keys.name = "keys"
-	keys.position = Vector2(224 - Art.text_width("Z continue"), h - 14)
+	keys.position.y = h - 14
+	Prompts.watch(keys, "{accept} continue", "Tap to continue", NAN, 224)
 	keys.visible = false
 	panel.add_child(keys)
 

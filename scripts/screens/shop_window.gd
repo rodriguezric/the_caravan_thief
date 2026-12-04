@@ -83,6 +83,7 @@ func _init(stock_list: Array, keeper_id: String = "") -> void:
 	hint_l = Art.label("", Pal.TEXT_DIM)
 	hint_l.position = Vector2(8, 166)
 	add_child(hint_l)
+	Prompts.changed.connect(_on_scheme)
 	leave_box = Art.make_box("box")
 	leave_box.position = Vector2(274, 164)
 	leave_box.size = Vector2(40, 15)
@@ -170,9 +171,18 @@ func _fill() -> void:
 		list_body.add_child(pl)
 	cursor.visible = not rows.is_empty()
 	cursor.position = Vector2(4, 4 + (index - top) * ROW_H)
-	var verb := "sell" if _selling() else "buy"
-	hint_l.text = ("Tap a row twice to " + verb) if Game.touch_active else ("Z " + verb + "   X leave")
+	_hint()
 	_detail()
+
+
+func _on_scheme(_s: String) -> void:
+	_hint()
+
+
+func _hint() -> void:
+	## Follows the control scheme (Prompts.changed is connected in _ready).
+	var verb := "sell" if _selling() else "buy"
+	hint_l.text = Prompts.text("{accept} " + verb + "   {cancel} leave", "Tap a row twice to " + verb)
 
 
 func _tagged(icon: String, text: String, pos: Vector2, col: Color = Pal.CREAM) -> float:

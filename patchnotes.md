@@ -1,5 +1,18 @@
 # Patch Notes
 
+## 2026-12-04 10:14 EST — `bugfix_s3_fen_pops_into_wagon` (v0.15.1)
+
+In the wagon (S3, "Get Fen"), Fen and the hunter now climb in through the slit canvas instead of popping into view.
+
+- Fen fades in standing in the cut canvas at the bottom of the wagon and
+  walks up beside Rook (around wherever Rook is standing), then turns to
+  him; the hunter comes in the same way a moment later. No more
+  'spawned in plain view' warnings on that branch.
+- `Story.enter()` takes `extra.gap` (a world point): an opening that isn't a
+  door tile; the arrival fades in there like a doorway, then walks on.
+  `story_act1.gd`: `_s3_fen` uses it via `_wagon_gap()` and
+  `_wagon_free_col()`.
+
 ## 2026-12-04 10:01 EST — `feature_save_resume_exact_spot` (v0.15.0)
 
 Save & quit while walking around now puts you back on the exact spot when you load, with nobody replaying the scene's intro.

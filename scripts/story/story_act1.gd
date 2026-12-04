@@ -1012,6 +1012,22 @@ func wagon_map() -> Dictionary:
 	}
 
 
+func _wagon_free_col(taken: Array) -> int:
+	## A column of the slit (x 4..7) clear of Rook and of anyone in taken, so
+	## whoever climbs in walks up it without passing through anybody.
+	var pt := s.w.tile_of(s.a("player").position)
+	for x in [6, 7, 5, 4]:
+		if absi(x - pt.x) >= 1 and not x in taken:
+			return x
+	return 7
+
+
+func _wagon_gap(x: int) -> Vector2:
+	## A spot in the slit canvas (the bottom wall's 'out' opening, x 4..7):
+	## someone climbing in appears here.
+	return s.w.tile_center(Vector2i(x, 6)) + Vector2(0, -2)
+
+
 func scene_s3() -> Variant:
 	scene = "S3"
 	if s.resume_phase() == "s3_wagon":
@@ -1175,9 +1191,10 @@ func _s3_fen() -> void:
 	r.face(0)
 	s.sfx("caw", 1.3, -4.0)
 	await s.narrate("Rook gives the crow-call. A minute later, the old man climbs in through the cut canvas, cursing his knee in three languages.")
-	var fen := s.spawn("fen", Vector2i(5, 5), 1)
-	await s.walk("fen", [Vector2i(6, 4)], 30.0)
-	fen.face(1)
+	# in through the slit canvas in the bottom wall (the wagon's 'out' opening)
+	var col := _wagon_free_col([])
+	var fen := await s.enter("fen", Vector2i(col, 6), [Vector2i(col, 5), Vector2i(col, 4)], -1, {"gap": _wagon_gap(col)}, 30.0)
+	s.face_to("fen", "player")
 	await s.wait(0.6)
 	fen.set_mood("shock")
 	fen.jump_back()
@@ -1188,7 +1205,9 @@ func _s3_fen() -> void:
 	await s.say("fen", "They said he kept a sword nobody else was allowed to touch.", "sad")
 	Game.add_lore("fen_grave")
 	s.sfx("door", 1.0, -4.0)
-	var h := s.spawn("hunter", Vector2i(8, 5), 3)
+	var hc := _wagon_free_col([s.w.tile_of(fen.position).x])
+	var h := await s.enter("hunter", Vector2i(hc, 6), [Vector2i(hc, 5)], -1, {"gap": _wagon_gap(hc)}, 60.0)
+	s.face_to("hunter", "player")
 	h.emote("!")
 	await s.say("hunter", "Thieves. Step away from the cargo.", "")
 	Game.set_flag("fen_fights")

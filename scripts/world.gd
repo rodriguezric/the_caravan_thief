@@ -151,6 +151,55 @@ func tile_center(t: Vector2i) -> Vector2:
 	return Vector2(t.x * TILE + 8, t.y * TILE + 12)
 
 
+static func event_tiles(map_rows: Array, t: Vector2i) -> Array:
+	## The tiles an event at t answers on. A door "D" sits up in a wall face,
+	## so a player below it faces the wall under the door, never the door:
+	## the event is on those wall tiles too, down to the floor
+	## (godot-jrpg-style 7b2).
+	var out := [t]
+	if t.y < 0 or t.y >= map_rows.size() or t.x < 0 or t.x >= (map_rows[t.y] as String).length():
+		return out
+	if (map_rows[t.y] as String)[t.x] == "D":
+		var y := t.y + 1
+		while y < map_rows.size() and ArtTiles.is_wall((map_rows[y] as String)[t.x]):
+			out.append(Vector2i(t.x, y))
+			y += 1
+	return out
+
+
+## Facing index per step, matching Actor.DIRS (down, up, right, left).
+const STEPS := [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]
+
+
+func approach(id: String, start: Vector2i) -> Dictionary:
+	## Breadth-first over open floor from start to the nearest tile with the
+	## event `id` right in front of it. {goal, face, path} or {} if none.
+	var targets := {}
+	for t in events:
+		if str((events[t] as Dictionary).get("id", "")) == id:
+			targets[t] = true
+	if targets.is_empty():
+		return {}
+	var from := {start: start}
+	var q := [start]
+	while not q.is_empty():
+		var c: Vector2i = q.pop_front()
+		for k in 4:
+			if targets.has(c + STEPS[k]):
+				var path := []
+				var c2 := c
+				while c2 != start:
+					path.push_front(tile_center(c2))
+					c2 = from[c2]
+				return {"goal": c, "face": k, "path": path}
+		for dv in STEPS:
+			var nt: Vector2i = c + dv
+			if nt.x >= 0 and nt.y >= 0 and nt.x < tw and nt.y < th and not solid.has(nt) and not from.has(nt):
+				from[nt] = c
+				q.append(nt)
+	return {}
+
+
 func tile_of(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x / TILE), floori((p.y - 3) / TILE))
 
@@ -200,7 +249,8 @@ func _build_props() -> void:
 	for p in def.get("props", []):
 		add_prop(p)
 	for e in def.get("events", []):
-		events[e.tile] = e
+		for et in event_tiles(rows, e.tile):
+			events[et] = e
 
 
 func add_prop(p: Dictionary) -> Sprite2D:
@@ -237,7 +287,8 @@ func add_prop(p: Dictionary) -> Sprite2D:
 			if p.has("event"):
 				events[Vector2i(xx, yy)] = p.event
 	if p.has("event") and area.size == Vector2i.ZERO:
-		events[t] = p.event
+		for et in event_tiles(rows, t):
+			events[et] = p.event
 	return s
 
 

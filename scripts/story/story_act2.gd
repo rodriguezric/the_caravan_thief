@@ -1372,7 +1372,7 @@ func autoplay() -> void:
 		"S5":
 			if explore_extras():
 				if not Game.flag("poster_done"):
-					await _s5_examine({"id": "poster"})
+					await s.auto_use("poster")
 				await _s5_ollo()
 				await _s5_ysa()
 				await _s5_amsel()
@@ -1385,4 +1385,4 @@ func autoplay() -> void:
 		"S7":
 			if explore_extras():
 				Game.set_flag("auto_memory")
-			await _s7_examine({"id": "altar"})
+			await s.auto_use("altar")

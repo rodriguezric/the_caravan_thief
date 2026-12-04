@@ -981,4 +981,4 @@ func autoplay() -> void:
 				for id in ["mara", "fen", "wick", "bracken"]:
 					if s.a(id):
 						await _s10_talk(s.a(id))
-			await _s10_examine({"id": "cliff"})
+			await s.auto_use("cliff")

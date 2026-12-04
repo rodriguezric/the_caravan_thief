@@ -2,7 +2,7 @@ class_name SettingsScreen
 extends Control
 ## Settings: Audio (master, music, effects, voices), Accessibility and pacing
 ## (reduced motion, screen shake, text speed, battle speed), Controls (the
-## bindings, read-only) and Data (reset settings, clear progress, clear
+## bindings, read-only, shown for the keys, pad or touch in use) and Data (reset settings, clear progress, clear
 ## everything; each names its scope and asks first).
 ## Changes apply immediately; destructive rows are never the default focus.
 
@@ -51,12 +51,11 @@ func _init() -> void:
 		{"kind": "choice", "key": "text_speed", "text": "Text speed", "opts": ["Slow", "Normal", "Fast"]},
 		{"kind": "choice", "key": "battle_speed", "text": "Battle speed", "opts": ["Normal", "Fast"]},
 		{"kind": "header", "text": "CONTROLS"},
-		{"kind": "info", "text": "Move", "value": "Arrows / WASD / D-pad"},
-		{"kind": "info", "text": "OK, talk, examine", "value": "Z / Enter / Space / (A)"},
-		{"kind": "info", "text": "Back, pause menu", "value": "X / Esc / (B)"},
-		{"kind": "info", "text": "Run", "value": "Shift / (X)"},
-		{"kind": "info", "text": "Skip read lines", "value": "Hold Shift in dialog"},
-		{"kind": "info", "text": "Touch", "value": "Stick on the left (push far: run)"},
+		{"kind": "info", "text": "Move", "value": "{move}", "touch": "Stick on the left"},
+		{"kind": "info", "text": "OK, talk, examine", "value": "{accept}", "touch": "Tap the picture"},
+		{"kind": "info", "text": "Back, pause menu", "value": "{cancel}", "touch": "B / MENU, top right"},
+		{"kind": "info", "text": "Run", "value": "{run}", "touch": "Push the stick far"},
+		{"kind": "info", "text": "Skip read lines", "value": "Hold {run} in dialog", "touch": "Push the stick far in dialog"},
 		{"kind": "header", "text": "STORED DATA"},
 		{"kind": "action", "key": "reset_settings", "text": "Reset settings to defaults"},
 		{"kind": "action", "key": "clear_progress", "text": "Clear progress", "danger": true},
@@ -93,8 +92,9 @@ func _init() -> void:
 	cursor = TextureRect.new()
 	cursor.texture = Art.ui("cursor")
 	panel.add_child(cursor)
-	note = Art.label("Left/Right change   X back", Pal.TEXT_DIM)
+	note = Art.label("", Pal.TEXT_DIM)
 	note.position = Vector2(6, 166)
+	Prompts.watch(note, "{leftright} change   {cancel} back", "Tap a row, then tap it again to change it")
 	add_child(note)
 	sel = 1
 	_follow_sel()
@@ -148,7 +148,7 @@ func _refresh() -> void:
 			"choice":
 				v.text = "< %s >" % r.opts[int(Game.settings[r.key])]
 			"info":
-				v.text = r.value
+				v.text = Prompts.text(r.value, r.get("touch", ""))
 				v.position.x = 140
 			_:
 				v.text = ""

@@ -19,8 +19,10 @@ var nudge := 0.0
 
 func configure() -> void:
 	title_text = opts.get("title", "GRAB WHAT YOU CAN")
-	help_text = opts.get("help", "The guard's back is turned. Arrows move, Z grabs or puts back, X runs. Mind the weight: you can only carry so much, and some things are easier to explain than others.")
-	keys_text = "Z grab  X go"
+	help_text = opts.get("help", "The guard's back is turned. {move} move, {accept} grabs or puts back, {cancel} runs. Mind the weight: you can only carry so much, and some things are easier to explain than others.")
+	help_touch = opts.get("help_touch", "The guard's back is turned. The stick moves, a tap grabs or puts back, B runs. Mind the weight: you can only carry so much, and some things are easier to explain than others.")
+	keys_text = "{accept} grab  {cancel} go"
+	keys_touch = "Tap grab  B go"
 	bg_name = "wagon_inside"
 	song = "heist"
 	items = opts.get("items", ["purse", "saffron", "silk", "icon"])

@@ -1,5 +1,28 @@
 # Patch Notes
 
+## 2026-12-04 09:01 EST — `bugfix_literal_key_prompts` (v0.11.20)
+
+Control prompts match how you're playing: keyboard keys, your gamepad's own buttons, or touch wording.
+
+- Every on-screen prompt used to name keyboard keys ("Z continue", "Z grab
+  X go", "Press Z when the pin...", "Arrows move   Z ok   X back"), which
+  was wrong on a gamepad and on touch. Prompts now show the bound key as a
+  small keycap, or the pad's own button for Xbox, PlayStation, Switch and
+  Steam Deck, and touch players get touch wording ("Tap to continue", "Hold
+  the screen..."). They switch as soon as you use a different input, follow
+  the actual bindings, and lines that stay on screen rewrite themselves.
+- Covered: battle results, the ending card, the opening's skip line, the
+  title, Records and Endings, the shop, Settings (the CONTROLS rows and the
+  hint line), every minigame card (help text and keys), Mara's pack, and
+  the first "how to move" tip.
+- New `scripts/input_prompts.gd` (`Prompts` autoload: text, press, watch,
+  scheme tracking) and `scripts/glyphs.gd` (key and pad glyphs packed into
+  the pixel font); `pixfont.gd` build packs wider glyphs; `Minigame`
+  `help_touch` / `keys_touch`.
+- New autotest `CT_TEST=prompts`: Settings and the lockpick and loot cards
+  under keys, each pad family and touch, no prompt too wide, real key / pad
+  / touch events switching the scheme, and a rebind showing in the prompt.
+
 ## 2026-12-04 08:50 EST — `bugfix_fullscreen_switch` (v0.11.19)
 
 Fullscreen is one remembered switch: F11, Alt+Enter, Settings, or the title's corner button.

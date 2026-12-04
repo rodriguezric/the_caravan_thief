@@ -26,8 +26,9 @@ const SHEAR := 76.0
 
 func configure() -> void:
 	title_text = opts.get("title", "PICK THE LOCK")
-	help_text = opts.get("help", "Each pin bounces on its spring. Press Z when the pin's top crosses the gold line. Slip three times and the pick snaps.")
-	keys_text = "Z set pin"
+	help_text = opts.get("help", "Each pin bounces on its spring. Press {accept} when the pin's top crosses the gold line. Slip three times and the pick snaps.")
+	help_touch = opts.get("help_touch", "Each pin bounces on its spring. Tap when the pin's top crosses the gold line. Slip three times and the pick snaps.")
+	keys_text = "{accept} set pin"
 	bg_name = "wagon_inside"
 	song = "heist"
 	pins = clampi(int(opts.get("pins", 4)), 3, 6)

@@ -22,8 +22,9 @@ var fx: Fx
 
 func configure() -> void:
 	title_text = opts.get("title", "LIGHT FINGERS")
-	help_text = opts.get("help", "Hold Z to slide your hand toward the purse. When he starts to turn (the eye fills red), let go and keep still. Three twitches and you're caught.")
-	keys_text = "hold Z reach"
+	help_text = opts.get("help", "Hold {accept} to slide your hand toward the purse. When he starts to turn (the eye fills red), let go and keep still. Three twitches and you're caught.")
+	help_touch = opts.get("help_touch", "Hold the screen to slide your hand toward the purse. When he starts to turn (the eye fills red), let go and keep still. Three twitches and you're caught.")
+	keys_text = "hold {accept} reach"
 	bg_name = opts.get("bg", "saltway")
 	song = "heist"
 	mark_spec = Data.spec(opts.get("mark", "ollo"))

@@ -10,6 +10,12 @@ var s: Story
 var scene := ""
 
 
+func phases() -> Array:
+	## The free-walking stretches (Story.set_phase) this act can rebuild from
+	## a save (scene_<id> checks s.resume_phase() and uses s.resume_explore).
+	return []
+
+
 func talk(_n: Actor) -> void:
 	await s.say("", "...")
 

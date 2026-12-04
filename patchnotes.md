@@ -1,5 +1,38 @@
 # Patch Notes
 
+## 2026-12-04 10:01 EST — `feature_save_resume_exact_spot` (v0.15.0)
+
+Save & quit while walking around now puts you back on the exact spot when you load, with nobody replaying the scene's intro.
+
+- In any free-walking stretch (the waystation, the ridge, the Dry Well camp,
+  the wagon, the Rookery, Kesh Crossing, the shrine terrace, the Pass of
+  Teeth), Save & quit records the map, your exact position and facing, where
+  everyone stood, the marker, music and light. Continue brings it all back
+  and fades in with the area name; the scene carries on from there.
+- The quit question says which you'll get: "Loading puts you back right
+  here." or, mid-cutscene, "Loading starts this scene over." The title's
+  slot line names where you stood.
+- A save that can't be rebuilt falls back to the scene's start, using the
+  run as it was when the scene began, so nothing the scene gave is given
+  twice.
+- Fixed: quitting to the title while walking could let the old scene run on
+  for a frame, saving the next scene over your slot (and logging a script
+  error). Also no more 'size_changed already connected' and missing-logs
+  errors after quitting to the title, and an achievement toast still on
+  screen no longer logs a script error when you quit.
+- `Story`: `set_phase`, `idle`, `snapshot`, `save_here`, `resume_phase`,
+  `resume_explore`, `restore_marker`; `play()` resumes `Game.run.location`
+  or restores `Game.run.scene_start`. Each act lists `phases()`, and each
+  scene's intro moved into `_<scene>_intro()`. `main.field_menu` records the
+  spot as the menu opens; `pause_menu.gd` saves it; `Game.slot_info` uses
+  the spot's name. `crash_guard.gd` tolerates a missing log folder;
+  `shell.gd` connects `Fullscreen.sync` once.
+- New autotest `CT_TEST=resume` (with `CT_AUTOPLAY=1`): for each of the 8
+  stretches, walk off the entry spot, save (P1 through the real pause menu),
+  quit, Continue from the title, check map, position and facing, that no
+  cutscene played, and that the scene plays on; plus a save while busy
+  refused and a slot without its spot starting the scene over.
+
 ## 2026-12-04 09:37 EST — `feature_accessibility_options` (v0.14.0)
 
 The full accessibility set: screen shake levels, fewer flashes, toggle run, auto-advancing text, colour assist and assist mode.

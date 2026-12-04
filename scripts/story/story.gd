@@ -9,6 +9,16 @@ extends Node
 ##
 ## play() runs scenes in order from Game.run.scene, saving at the start of
 ## each, until an ending is reached; it returns the ending record.
+##
+## Saves resume where you saved (godot-jrpg-style "saves resume where you
+## saved"). A scene hands the player free walking under a named phase
+## (set_phase, around until()). A save made while the field is idle in a
+## phase (snapshot) records the spot: Game.run.location = {scene, phase, map,
+## name, x, y, dir, npcs, ...}, next to the run as it stood at the scene's
+## start (Game.run.scene_start). Loading such a save skips the scene's intro:
+## the act sees resume_phase() and rebuilds that map with resume_explore(),
+## puts everyone back and carries on from the same until(). A phase the act
+## can't rebuild (not in its PHASES) falls back to the scene start.
 
 var part: StoryPart
 var acts := {}
@@ -16,6 +26,20 @@ var _jump := ""
 ## True while until() lets the player roam: the World's lock watchdog only
 ## acts then (any lock left over at that point has leaked).
 var roaming := false
+## The resumable stretch being played ("" = a scene has the player).
+var phase := ""
+## Set while the pause menu is up, so a save from it still counts as idle.
+var in_menu := false
+## Whether the spot was recorded as the pause menu opened (Save & quit uses it).
+var menu_spot := false
+## Autotests: keep autoplay's hands off the field (CT_TEST=resume walks it).
+var hands_off := false
+## The location being resumed this scene (cleared once used).
+var _resume := {}
+## The marker as the resumed save had it (restore_marker).
+var _resumed_marker = null
+## The run as it stood when this scene began (saved beside a spot).
+var _scene_start := {}
 
 
 var m: Node:
@@ -61,11 +85,31 @@ func act_for(scene: String) -> StoryPart:
 func play() -> Dictionary:
 	## Runs the story from the saved scene to an ending.
 	var scene: String = Game.run.get("scene", "P1")
+	var loc = Game.run.get("location", {})
+	if not (loc is Dictionary and str(loc.get("scene", "")) == scene and act_for(scene).phases().has(str(loc.get("phase", "")))):
+		# no spot, or one this chapter can't rebuild: from the scene's start
+		if loc is Dictionary and not loc.is_empty():
+			push_warning("Story: can't resume %s; starting the scene over" % [loc.get("phase", "?")])
+		_restore_scene_start()
+		loc = {}
 	while true:
 		Game.run.scene = scene
-		Game.save_run()
+		phase = ""
+		_resume = loc
+		loc = {}
+		if _resume.is_empty():
+			Game.run.erase("location")
+			Game.run.erase("scene_start")
+			Game.save_run()
+			_scene_start = Game.run.duplicate(true)
+		else:
+			_scene_start = Game.run.get("scene_start", {})
 		part = act_for(scene)
-		await _scene_card(scene)
+		if _resume.is_empty():
+			await _scene_card(scene)
+		else:
+			await m.fade_out(0.3)
+			m.clear_world()
 		var next = await Callable(part, "scene_" + scene.to_lower()).call()
 		if next is Dictionary:
 			part = null
@@ -108,6 +152,151 @@ func _scene_card(scene: String) -> void:
 	await wait(1.6 if not Game.autoplay() else 0.3)
 	await m.fade_out(0.5)
 	c.queue_free()
+
+
+func _restore_scene_start() -> void:
+	## A save with a spot also carries the run as it was when the scene began;
+	## starting the scene over uses that, so nothing it gave is given twice.
+	var start = Game.run.get("scene_start", null)
+	Game.run.erase("location")
+	Game.run.erase("scene_start")
+	if start is Dictionary and not start.is_empty():
+		var keep_saved = Game.run.get("saved", 0)
+		var keep_time = Game.run.get("time", 0.0)
+		Game.run.clear()
+		for k in start:
+			Game.run[k] = start[k]
+		Game.run.saved = keep_saved
+		Game.run.time = keep_time
+
+
+# ------------------------------------------------------- save / resume ----
+
+func set_phase(p: String) -> void:
+	## A scene hands over (p) or takes back ("") free walking. Changing phase
+	## forgets any spot recorded in the old one.
+	if p == phase:
+		return
+	phase = p
+	Game.run.erase("location")
+
+
+func resume_phase() -> String:
+	## The phase this scene should resume into, once ("" = play it through).
+	var p := str(_resume.get("phase", ""))
+	return p
+
+
+func idle() -> bool:
+	## The field is free: the player could walk right now (or could, but for
+	## the pause menu being open). Only then is a spot worth saving.
+	if phase == "" or not roaming or w == null or not is_instance_valid(w) or not w.visible:
+		return false
+	if m.fade_rect.color.a > 0.01:
+		return false
+	for k in w.locks:
+		# the pause menu opens through World.run, which also holds "event"
+		if not (in_menu and k in ["menu", "event"]):
+			return false
+	if m.dialog.visible and not in_menu:
+		return false
+	return true
+
+
+func snapshot() -> bool:
+	## Record where the player is, if the field is idle. Returns whether it
+	## did.
+	if not idle():
+		return false
+	var npcs := {}
+	for id in w.by_id:
+		var a: Actor = w.by_id[id]
+		if is_instance_valid(a) and a.visible and not a.get_meta("leaving", false):
+			npcs[id] = [a.position.x, a.position.y, a.dir, a.pose, a.mood]
+	var p := w.player
+	var mk = null
+	if w.marker and w.marker.visible:
+		var t := w.tile_of(w.marker.position + Vector2(0, 22))
+		mk = [t.x, t.y]
+	Game.run.location = {"scene": Game.run.scene, "phase": phase, "map": str(w.def.get("id", "")),
+		"name": str(w.def.get("name", Data.scene(Game.run.scene).place)), "x": p.position.x, "y": p.position.y,
+		"dir": p.dir, "pose": p.pose, "npcs": npcs, "music": Sfx.current_song, "tint": w.tint.color.to_html(),
+		"marker": mk, "sneak": bool(w.def.get("sneak", false)), "spotted": w.spotted_once}
+	return true
+
+
+func save_here(spot_taken: bool = false) -> bool:
+	## The pause menu's save: with the field idle in a phase, write the run
+	## and the spot (and the scene-start run beside it). Otherwise the slot
+	## keeps what it had: a save mid-scene never resumes inside the scene.
+	## spot_taken: the spot was recorded when the menu opened (menu_spot).
+	if spot_taken:
+		if not Game.run.has("location"):
+			return false
+	elif not snapshot():
+		return false
+	Game.run.scene_start = _scene_start
+	Game.save_run()
+	Game.run.erase("scene_start")
+	return true
+
+
+func resume_explore(map_def: Dictionary) -> World:
+	## Rebuild the saved map, put the player on the exact spot and facing,
+	## everyone the save saw back where they stood (and nobody else), the
+	## marker, music and tint, then fade in with the area name.
+	var loc := _resume
+	_resume = {}
+	var pos := Vector2(float(loc.get("x", 0.0)), float(loc.get("y", 0.0)))
+	await m.fade_out(0.2)
+	if not map_def.has("player"):
+		map_def.player = "rook_sword" if Game.flag("has_sword") else "rook"
+	m.load_map(map_def, Vector2i(1, 1), int(loc.get("dir", 0)))
+	if Game.run.get("mark", "") != "" and Game.flag("has_sword"):
+		w.player.set_spec(rook_spec())
+	w.hold("fade")
+	w.player.position = pos
+	w.player.face(int(loc.get("dir", 0)))
+	if str(loc.get("pose", "")) in ["walk", "sneak"]:
+		w.player.set_pose(str(loc.pose))
+	var npcs: Dictionary = loc.get("npcs", {})
+	for id in w.by_id:
+		var a: Actor = w.by_id[id]
+		if npcs.has(id):
+			var n: Array = npcs[id]
+			a.position = Vector2(float(n[0]), float(n[1]))
+			a.face(int(n[2]))
+			if n.size() > 3:
+				a.set_pose(str(n[3]))
+				a.set_mood(str(n[4]))
+			a.visible = true
+		else:
+			a.visible = false
+	w.def["sneak"] = bool(loc.get("sneak", false))
+	w.spotted_once = bool(loc.get("spotted", false))
+	_resumed_marker = loc.get("marker")
+	restore_marker()
+	w.tint.color = Color.html(str(loc.get("tint", "ffffff")))
+	if str(loc.get("music", "")) != "":
+		Sfx.music(str(loc.music), 0.6)
+	# a wall that moved since the save: step out of it
+	if w._solid_corners(w.player.position) > 0:
+		w._unstick()
+	w.cam.position = w._clamp_cam(w.player.position)
+	await m.fade_in(0.35)
+	w.release("fade")
+	w.show_area_name()
+	return w
+
+
+func restore_marker() -> void:
+	## Put the resumed save's marker back (after an act re-placed its own).
+	if not w:
+		return
+	if _resumed_marker is Array:
+		w.show_marker(Vector2i(int(_resumed_marker[0]), int(_resumed_marker[1])))
+	else:
+		w.hide_marker()
 
 
 func abort() -> void:
@@ -606,8 +795,14 @@ func until(cond: Callable) -> void:
 		w.release("story")
 	roaming = true
 	while not cond.call():
-		await m.get_tree().process_frame
-		if Game.autoplay() and is_instance_valid(w) and not w.busy and part:
+		# quit to title frees this story mid-wait: the scene must not carry
+		# on (or save) without it, so wait on a signal that never comes
+		if not is_inside_tree():
+			await tree_entered
+		await get_tree().process_frame
+		if not is_inside_tree():
+			await tree_entered
+		if Game.autoplay() and not hands_off and is_instance_valid(w) and not w.busy and part:
 			idle += 1
 			if idle > 20:
 				idle = 0

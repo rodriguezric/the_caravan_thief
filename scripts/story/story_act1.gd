@@ -66,6 +66,19 @@ func waystation_map() -> Dictionary:
 
 func scene_p1() -> Variant:
 	scene = "P1"
+	if s.resume_phase() == "p1_walk":
+		await s.resume_explore(waystation_map())
+		s.a("wick").info["wander"] = true
+	else:
+		await _p1_intro()
+	s.set_phase("p1_walk")
+	await s.until(func() -> bool: return Game.flag("p1_done"))
+	s.set_phase("")
+	return "S1"
+
+
+func _p1_intro() -> void:
+	## Up to handing over free walking (skipped when a save resumes here).
 	s.music("title")
 	var c := await s.cine("waystation")
 	c.effect = "dust"
@@ -145,8 +158,6 @@ func scene_p1() -> Variant:
 	fen.set_pose("walk")
 	s.lock(false)
 	s.marker(Vector2i(20, 8))
-	await s.until(func() -> bool: return Game.flag("p1_done"))
-	return "S1"
 
 
 func _p1_talk(n: Actor) -> void:
@@ -257,6 +268,11 @@ func saltway_map() -> Dictionary:
 
 func scene_s1() -> Variant:
 	scene = "S1"
+	if s.resume_phase() == "s1_listen":
+		await s.resume_explore(saltway_map())
+		await _s1_observe(true)
+		await _s1_report()
+		return "S2"
 	await s.explore(saltway_map(), Vector2i(2, 3), 2)
 	s.lock(true)
 	var r := s.a("player")
@@ -484,16 +500,21 @@ func _jackal_battle() -> Dictionary:
 	}
 
 
-func _s1_observe() -> void:
+func _s1_observe(resumed: bool = false) -> void:
 	var r := s.a("player")
-	await s.think("Watch. Just look, like Fen said. Get close enough to hear without being close enough to be seen.")
-	await s.say("", "Sneak to the three places marked. Stay out of the guards' sight.", "", {"color": Pal.CANDLE.lerp(Pal.WHITE, 0.4)})
+	if not resumed:
+		await s.think("Watch. Just look, like Fen said. Get close enough to hear without being close enough to be seen.")
+		await s.say("", "Sneak to the three places marked. Stay out of the guards' sight.", "", {"color": Pal.CANDLE.lerp(Pal.WHITE, 0.4)})
+		Game.set_flag("listen_n", 0)
 	s.w.def["sneak"] = true
 	r.set_pose("sneak")
 	s.lock(false)
-	Game.set_flag("listen_n", 0)
 	_place_listen()
+	if resumed:
+		s.restore_marker()
+	s.set_phase("s1_listen")
 	await s.until(func() -> bool: return int(Game.fval("listen_n", 0)) >= 3)
+	s.set_phase("")
 	s.w.def["sneak"] = false
 	s.lock(true)
 	Game.set_flag("observed_rotation")
@@ -718,6 +739,20 @@ func camp_map() -> Dictionary:
 
 func scene_s2() -> Variant:
 	scene = "S2"
+	if s.resume_phase() == "s2_sneak":
+		await s.resume_explore(camp_map())
+	else:
+		await _s2_intro()
+	s.set_phase("s2_sneak")
+	await s.until(func() -> bool: return Game.flag("in_wagon"))
+	s.set_phase("")
+	if not s.w.spotted_once and not Game.flag("s2_caught"):
+		Game.set_pflag("ghost")
+	return "S3"
+
+
+func _s2_intro() -> void:
+	## Up to handing over free walking (skipped when a save resumes here).
 	var c := await s.cine("night_camp")
 	c.animate_bg("night_camp", 4, 2.0)
 	c.effect = "stars"
@@ -733,10 +768,6 @@ func scene_s2() -> Variant:
 	if Game.flag("observed_rotation"):
 		await s.think("Second bell. The hunter's watch is changing. One fewer lantern between me and that wagon.")
 	s.marker(Vector2i(28, 10))
-	await s.until(func() -> bool: return Game.flag("in_wagon"))
-	if not s.w.spotted_once and not Game.flag("s2_caught"):
-		Game.set_pflag("ghost")
-	return "S3"
 
 
 func _s2_examine(ev: Dictionary) -> void:
@@ -983,15 +1014,13 @@ func wagon_map() -> Dictionary:
 
 func scene_s3() -> Variant:
 	scene = "S3"
-	await s.explore(wagon_map(), Vector2i(5, 5), 1)
-	s.lock(true)
-	var r := s.a("player")
-	await r.look_around()
-	await s.think("No silk. No saffron. A desk, a cushion, a lantern that's still lit, and one long box wrapped in cream cloth and chain.")
-	await s.think("The lantern's still lit. He was here a minute ago.")
-	s.lock(false)
-	s.marker(Vector2i(6, 4))
+	if s.resume_phase() == "s3_wagon":
+		await s.resume_explore(wagon_map())
+	else:
+		await _s3_intro()
+	s.set_phase("s3_wagon")
 	await s.until(func() -> bool: return Game.flag("chest_open"))
+	s.set_phase("")
 	var choice := await s.choose("The blade lies in its cloth. Something about it is waiting.", [
 		"Draw the sword.",
 		"Get Fen. He'll know what this is.",
@@ -1008,6 +1037,18 @@ func scene_s3() -> Variant:
 			await _s3_leave()
 	await _s3_escape()
 	return "S4"
+
+
+func _s3_intro() -> void:
+	## Up to handing over free walking (skipped when a save resumes here).
+	await s.explore(wagon_map(), Vector2i(5, 5), 1)
+	s.lock(true)
+	var r := s.a("player")
+	await r.look_around()
+	await s.think("No silk. No saffron. A desk, a cushion, a lantern that's still lit, and one long box wrapped in cream cloth and chain.")
+	await s.think("The lantern's still lit. He was here a minute ago.")
+	s.lock(false)
+	s.marker(Vector2i(6, 4))
 
 
 func _s3_examine(ev: Dictionary) -> void:
@@ -1318,6 +1359,10 @@ func _s3_escape() -> void:
 
 
 # --------------------------------------------------------------- routing --
+
+func phases() -> Array:
+	return ["p1_walk", "s1_listen", "s2_sneak", "s3_wagon"]
+
 
 func talk(n: Actor) -> void:
 	match scene:

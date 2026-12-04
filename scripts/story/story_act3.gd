@@ -458,6 +458,18 @@ func pass_map() -> Dictionary:
 
 func scene_s10() -> Variant:
 	scene = "S10"
+	if s.resume_phase() == "s10_pass":
+		await s.resume_explore(pass_map())
+	else:
+		await _s10_intro()
+	s.set_phase("s10_pass")
+	await s.until(func() -> bool: return Game.flag("s10_done"))
+	s.set_phase("")
+	return "S11"
+
+
+func _s10_intro() -> void:
+	## Up to handing over free walking (skipped when a save resumes here).
 	var c := await s.cine("pass_night", 0.6)
 	c.animate_bg("pass_night", 4, 1.5)
 	c.effect = "stars"
@@ -479,8 +491,6 @@ func scene_s10() -> Variant:
 	s.lock(false)
 	await s.say("", "Talk to whoever's still here. When you're ready, look at the cliff face to the north.", "", {"color": Pal.CANDLE.lerp(Pal.WHITE, 0.4)})
 	s.marker(Vector2i(11, 2))
-	await s.until(func() -> bool: return Game.flag("s10_done"))
-	return "S11"
 
 
 func _s10_reckoning() -> void:
@@ -957,6 +967,10 @@ func _end_claimed() -> Dictionary:
 
 
 # --------------------------------------------------------------- routing --
+
+func phases() -> Array:
+	return ["s10_pass"]
+
 
 func talk(n: Actor) -> void:
 	match scene:

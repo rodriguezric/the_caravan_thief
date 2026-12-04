@@ -1,5 +1,31 @@
 # Patch Notes
 
+## 2026-12-04 09:23 EST — `feature_display_settings_page` (v0.12.0)
+
+Settings has pages, and desktop builds get a Display page: window mode, window size, scaling, borders, VSync, frame cap and what happens in the background.
+
+- Settings is now a main page (volume, then Display... / Controls... /
+  Accessibility..., then stored data) with a page for each; Back returns to
+  the main page. The platform decides what shows: desktop gets Display...,
+  a browser gets a plain Fullscreen row, and a phone with no gamepad has no
+  Controls page.
+- Display page (desktop): Windowed / Borderless / Fullscreen (exclusive);
+  window size 2x-6x (as big as the screen allows), centred; Sharp
+  (whole-pixel steps) or Fill scaling; Ink or Black borders; VSync; a frame
+  cap (off, 30, 60, 120, 144); and in the background keep playing, pause, or
+  pause and mute (back on the field, the pause menu opens so you pick up
+  when ready). Everything applies at once and is remembered per machine.
+  Browsers and phones keep whole-pixel scaling.
+- New `scripts/display.gd` (`Display`, with its own `DEFAULTS` and
+  `clean_settings()` merged into the one settings file via
+  `Game.defaults()`); `settings_screen.gd` pages (`page_rows`, `fn_value`,
+  `fn_step`, `_open_page`); `shell.gd` scaling and border colour,
+  `relayout()`; `fullscreen.gd` uses the chosen fullscreen kind and restores
+  the window size; `game.gd` focus notifications.
+- New autotest `CT_TEST=display` (every row by real presses, its effect, the
+  file; `CT_PHASE=2` checks it all comes back at start; `CT_WEB=1` checks
+  the browser layout); the fullscreen test uses the Display page on desktop.
+
 ## 2026-12-04 09:16 EST — `bugfix_script_error_notice` (v0.11.23)
 
 A script error now shows a small notice that fades away, and saves a report, instead of failing silently.

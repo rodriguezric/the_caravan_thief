@@ -15,13 +15,15 @@ var touch: TouchControls
 ## one game pixel.
 var game_rect := Rect2()
 var game_scale := 1.0
+## The frame around the picture (Display: Ink or Black on desktop).
+var bg: ColorRect
 
 
 func _ready() -> void:
     set_anchors_preset(Control.PRESET_FULL_RECT)
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     Game.shell = self
-    var bg := ColorRect.new()
+    bg = ColorRect.new()
     bg.color = Pal.INK
     bg.set_anchors_preset(Control.PRESET_FULL_RECT)
     bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -55,13 +57,19 @@ func _layout() -> void:
     # whole-number scaling keeps every pixel the same size; only fall back to a
     # fractional fit when whole numbers would waste a lot of the screen
     var whole := floorf(fit)
-    game_scale = whole if whole >= 1.0 and whole / fit >= 0.88 else fit
+    # desktop "Fill" scaling (Display) always fills, keeping the shape
+    game_scale = whole if Display.sharp() and whole >= 1.0 and whole / fit >= 0.88 else fit
+    bg.color = Display.border_color()
     var sz := Vector2(GAME_SIZE) * game_scale
     game_rect = Rect2(((win - sz) / 2.0).round(), sz.round())
     screen.position = game_rect.position
     screen.size = game_rect.size
     if touch:
         touch.relayout()
+
+
+func relayout() -> void:
+    _layout()
 
 
 func to_game(window_pos: Vector2) -> Vector2:

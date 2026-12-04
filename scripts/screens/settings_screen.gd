@@ -20,48 +20,135 @@ var confirm_open := false
 ## touch drags it freely).
 var scroll := 0.0
 const VIEW_H := 128.0
+## "main", or a page opened from it: "display" (desktop), "controls",
+## "access".
+var page := "main"
 
 
-func _init() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var bg := TextureRect.new()
-	bg.texture = Art.cine("rookery", 0)
-	bg.modulate = Color(0.55, 0.55, 0.65)
-	add_child(bg)
-	var head := Art.make_box("bar_box")
-	head.position = Vector2(6, 4)
-	head.size = Vector2(70, 16)
-	add_child(head)
-	var hl := Art.label("SETTINGS", Pal.LEMON)
-	hl.position = Vector2(7, 3)
-	head.add_child(hl)
-	var display: Array = []
-	if Fullscreen.available():
-		display = [{"kind": "header", "text": "DISPLAY"}, {"kind": "toggle", "key": "fullscreen", "text": "Fullscreen"}]
-	rows = [
+static func page_rows(p: String) -> Array:
+	## The rows of each page. The platform decides what the main page offers:
+	## a Display page on desktop, a Fullscreen row on web, no Controls page on
+	## a phone with no pad.
+	match p:
+		"display":
+			return [
+				{"kind": "header", "text": "DISPLAY"},
+				{"kind": "fn", "key": "mode", "text": "Display mode"},
+				{"kind": "fn", "key": "window", "text": "Window size"},
+				{"kind": "fn", "key": "scaling", "text": "Scaling"},
+				{"kind": "fn", "key": "borders", "text": "Borders"},
+				{"kind": "fn", "key": "vsync", "text": "VSync"},
+				{"kind": "fn", "key": "fps", "text": "Frame cap"},
+				{"kind": "fn", "key": "unfocused", "text": "When in background"},
+			]
+		"controls":
+			return [
+				{"kind": "header", "text": "CONTROLS"},
+				{"kind": "info", "text": "Move", "value": "{move}", "touch": "Stick on the left"},
+				{"kind": "info", "text": "OK, talk, examine", "value": "{accept}", "touch": "Tap the picture"},
+				{"kind": "info", "text": "Back, pause menu", "value": "{cancel}", "touch": "B / MENU, top right"},
+				{"kind": "info", "text": "Run", "value": "{run}", "touch": "Push the stick far"},
+				{"kind": "info", "text": "Skip read lines", "value": "Hold {run} in dialog", "touch": "Push the stick far in dialog"},
+			]
+		"access":
+			return [
+				{"kind": "header", "text": "ACCESSIBILITY"},
+				{"kind": "toggle", "key": "reduced_motion", "text": "Reduced motion"},
+				{"kind": "toggle", "key": "shake", "text": "Screen shake"},
+				{"kind": "choice", "key": "text_speed", "text": "Text speed", "opts": ["Slow", "Normal", "Fast"]},
+				{"kind": "choice", "key": "battle_speed", "text": "Battle speed", "opts": ["Normal", "Fast"]},
+			]
+	var more: Array = []
+	if Display.available():
+		more.append({"kind": "page", "key": "display", "text": "Display..."})
+	elif Fullscreen.available():
+		more.append({"kind": "toggle", "key": "fullscreen", "text": "Fullscreen"})
+	if not Build.is_mobile() or not Input.get_connected_joypads().is_empty():
+		more.append({"kind": "page", "key": "controls", "text": "Controls..."})
+	more.append({"kind": "page", "key": "access", "text": "Accessibility..."})
+	return [
 		{"kind": "header", "text": "AUDIO"},
 		{"kind": "slider", "key": "master", "text": "Master volume"},
 		{"kind": "slider", "key": "music", "text": "Music"},
 		{"kind": "slider", "key": "sfx", "text": "Sound effects"},
 		{"kind": "slider", "key": "voice", "text": "Voices (text blips)"},
-	] + display + [
-		{"kind": "header", "text": "ACCESSIBILITY"},
-		{"kind": "toggle", "key": "reduced_motion", "text": "Reduced motion"},
-		{"kind": "toggle", "key": "shake", "text": "Screen shake"},
-		{"kind": "choice", "key": "text_speed", "text": "Text speed", "opts": ["Slow", "Normal", "Fast"]},
-		{"kind": "choice", "key": "battle_speed", "text": "Battle speed", "opts": ["Normal", "Fast"]},
-		{"kind": "header", "text": "CONTROLS"},
-		{"kind": "info", "text": "Move", "value": "{move}", "touch": "Stick on the left"},
-		{"kind": "info", "text": "OK, talk, examine", "value": "{accept}", "touch": "Tap the picture"},
-		{"kind": "info", "text": "Back, pause menu", "value": "{cancel}", "touch": "B / MENU, top right"},
-		{"kind": "info", "text": "Run", "value": "{run}", "touch": "Push the stick far"},
-		{"kind": "info", "text": "Skip read lines", "value": "Hold {run} in dialog", "touch": "Push the stick far in dialog"},
+		{"kind": "header", "text": "GAME"},
+	] + more + [
 		{"kind": "header", "text": "STORED DATA"},
 	] + ([{"kind": "info", "text": Build.saves_note(), "value": ""}] if Build.saves_note() != "" else []) + [
 		{"kind": "action", "key": "reset_settings", "text": "Reset settings to defaults"},
 		{"kind": "action", "key": "clear_progress", "text": "Clear progress", "danger": true},
 		{"kind": "action", "key": "clear_all", "text": "Clear all stored data", "danger": true},
 	]
+
+
+static func fn_value(key: String) -> String:
+	## Display page values, read from the real window where there is one.
+	match key:
+		"mode":
+			return Display.MODES[Display.mode_index()]
+		"window":
+			var k := mini(int(Game.settings.window_scale), Display.max_scale())
+			return "%dx  %dx%d" % [k, 320 * k, 180 * k]
+		"scaling":
+			return Display.SCALINGS[int(Game.settings.scaling)]
+		"borders":
+			return Display.BORDERS[int(Game.settings.borders)]
+		"vsync":
+			return "On" if bool(Game.settings.vsync) else "Off"
+		"fps":
+			var cap: int = Display.FPS_CAPS[int(Game.settings.fps_cap)]
+			return "Off" if cap == 0 else str(cap)
+		"unfocused":
+			return Display.UNFOCUSED[int(Game.settings.unfocused)]
+	return ""
+
+
+static func fn_step(key: String, d: int, wrap: bool) -> void:
+	## Change a Display row by d (Left/Right stop at the ends; OK wraps).
+	var step := func(v: int, n: int) -> int:
+		return posmod(v + d, n) if wrap else clampi(v + d, 0, n - 1)
+	match key:
+		"mode":
+			Display.set_mode_index(step.call(Display.mode_index(), Display.MODES.size()))
+		"window":
+			var top := Display.max_scale()
+			var k := mini(int(Game.settings.window_scale), top)
+			Game.settings.window_scale = (2 + posmod(k - 2 + d, top - 1)) if wrap else clampi(k + d, 2, top)
+			Display.apply_window_size()
+		"scaling":
+			Game.settings.scaling = step.call(int(Game.settings.scaling), Display.SCALINGS.size())
+			Display.relayout()
+		"borders":
+			Game.settings.borders = step.call(int(Game.settings.borders), Display.BORDERS.size())
+			Display.relayout()
+		"vsync":
+			Game.settings.vsync = not bool(Game.settings.vsync)
+			Display.apply_vsync()
+		"fps":
+			Game.settings.fps_cap = step.call(int(Game.settings.fps_cap), Display.FPS_CAPS.size())
+			Display.apply_fps()
+		"unfocused":
+			Game.settings.unfocused = step.call(int(Game.settings.unfocused), Display.UNFOCUSED.size())
+	Game.save_settings()
+
+
+func _init(p_page: String = "main") -> void:
+	page = p_page
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bg := TextureRect.new()
+	bg.texture = Art.cine("rookery", 0)
+	bg.modulate = Color(0.55, 0.55, 0.65)
+	add_child(bg)
+	var title: String = {"main": "SETTINGS", "display": "SETTINGS: DISPLAY", "controls": "SETTINGS: CONTROLS", "access": "SETTINGS: ACCESSIBILITY"}[page]
+	var head := Art.make_box("bar_box")
+	head.position = Vector2(6, 4)
+	head.size = Vector2(Art.text_width(title) + 16, 16)
+	add_child(head)
+	var hl := Art.label(title, Pal.LEMON)
+	hl.position = Vector2(7, 3)
+	head.add_child(hl)
+	rows = page_rows(page)
 	panel = Art.make_box("box")
 	panel.position = Vector2(6, 24)
 	panel.size = Vector2(308, 136)
@@ -150,6 +237,8 @@ func _refresh() -> void:
 				v.text = "< %s >" % r.opts[int(Game.settings[r.key])]
 			"info":
 				v.text = Prompts.text(r.value, r.get("touch", ""))
+			"fn":
+				v.text = fn_value(r.key)
 				v.position.x = 140
 			_:
 				v.text = ""
@@ -210,6 +299,17 @@ func _next_row(from: int, d: int, held: bool) -> int:
 	return from
 
 
+func _open_page(key: String) -> void:
+	## A sub-page on top of this one; Back returns here.
+	confirm_open = true
+	var sub := SettingsScreen.new(key)
+	add_child(sub)
+	await sub.run()
+	sub.queue_free()
+	await get_tree().process_frame
+	confirm_open = false
+
+
 func _flip(key: String) -> void:
 	if key == "fullscreen":
 		Fullscreen.toggle()
@@ -218,7 +318,7 @@ func _flip(key: String) -> void:
 
 
 func _selectable(i: int) -> bool:
-	return rows[i].kind in ["slider", "toggle", "choice", "action"]
+	return rows[i].kind in ["slider", "toggle", "choice", "action", "fn", "page"]
 
 
 func run() -> void:
@@ -259,6 +359,9 @@ func run() -> void:
 				"choice":
 					Game.settings[r.key] = clampi(int(Game.settings[r.key]) + dx, 0, r.opts.size() - 1)
 					Sfx.play("blip")
+				"fn":
+					fn_step(r.key, dx, false)
+					Sfx.play("blip")
 			_refresh()
 		elif Input.is_action_just_pressed("accept"):
 			match r.kind:
@@ -267,6 +370,12 @@ func run() -> void:
 					Sfx.play("confirm")
 				"action":
 					await _do_action(r.key)
+				"fn":
+					fn_step(r.key, 1, true)
+					Sfx.play("confirm")
+				"page":
+					Sfx.play("confirm")
+					await _open_page(r.key)
 			_refresh()
 		if old != sel:
 			Sfx.play("blip")

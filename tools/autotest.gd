@@ -28,6 +28,10 @@ extends Node
 ##                    scrolling in Settings/Achievements, a tap-the-screen minigame
 ##   fullscreen       F11, Alt+Enter (over an open choice), the Settings row and
 ##                    the title corner button; window vs. setting vs. file
+##   display          Settings > Display: every row by real Left/Right/OK, its
+##                    effect on the window, the frame and the settings file;
+##                    run again with CT_PHASE=2 to check they come back at
+##                    start. CT_WEB=1: no Display page, a Fullscreen row.
 ##   errnotice        (with CT_CRASH_UI=1) a deliberate script error: a fading
 ##                    notice with the script and line, the game not paused,
 ##                    a report in CT_DIR/logs, one notice per session
@@ -586,6 +590,9 @@ func _run(scenario: String) -> void:
 		"errnotice":
 			await _errnotice_test()
 			get_tree().quit()
+		"display":
+			await _display_test()
+			get_tree().quit()
 		"help":
 			# every line the battle help bar can show, measured against its width
 			Game.new_run()
@@ -791,6 +798,146 @@ func _key(code: Key, pressed: bool, alt: bool = false) -> void:
 	e.pressed = pressed
 	e.alt_pressed = alt
 	Input.parse_input_event(e)
+
+
+func _press_action(a: String) -> void:
+	_send(a, true)
+	await wait(0.06)
+	_send(a, false)
+	await wait(0.25)
+
+
+func _display_test() -> void:
+	var fails := []
+	main.fade_rect.color.a = 0.0
+	var phase := Build.dev_env("CT_PHASE")
+	var sh: Shell = Game.shell
+	if phase == "2":
+		# a fresh start with the file the first run left
+		await wait(0.8)
+		var want := {"fps": 60, "size": Vector2i(960, 540), "border": Display.BORDER_COLORS[1], "unfocused": 2}
+		if Engine.max_fps != want.fps:
+			fails.append("frame cap %d at start, not %d" % [Engine.max_fps, want.fps])
+		if get_tree().root.size != want.size:
+			fails.append("window %s at start, not %s" % [get_tree().root.size, want.size])
+		if sh.bg.color != want.border:
+			fails.append("border %s at start" % sh.bg.color)
+		if int(Game.settings.unfocused) != want.unfocused:
+			fails.append("unfocused %d at start" % int(Game.settings.unfocused))
+		if bool(Game.settings.vsync):
+			fails.append("vsync back on at start")
+		print("[auto] display restart %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
+		return
+	var main_rows: Array = SettingsScreen.page_rows("main").map(func(r: Dictionary) -> String: return str(r.get("key", "")))
+	if Build.is_web():
+		if main_rows.has("display") or not main_rows.has("fullscreen"):
+			fails.append("web: main page rows %s" % [main_rows])
+		print("[auto] display web %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
+		return
+	if not main_rows.has("display") or main_rows.has("fullscreen"):
+		fails.append("desktop: main page rows %s" % [main_rows])
+	# open Display... from the main page by OK
+	var scr := SettingsScreen.new()
+	main.cine_layer.add_child(scr)
+	var runner := func() -> void:
+		await scr.run()
+	runner.call()
+	await wait(0.3)
+	scr.sel = main_rows.find("display")
+	await _press_action("accept")
+	await wait(0.2)
+	var pg: SettingsScreen = null
+	for c in scr.get_children():
+		if c is SettingsScreen:
+			pg = c
+	if pg == null or pg.page != "display":
+		fails.append("Display... didn't open the Display page")
+		print("[auto] display FAIL: " + "; ".join(fails))
+		return
+	await shot("display_page")
+	var row := func(key: String) -> int:
+		return pg.rows.find_custom(func(r: Dictionary) -> bool: return r.get("key", "") == key)
+	# window size: Left to the smallest, then Right once
+	pg.sel = row.call("window")
+	for i in 5:
+		await _press_action("left")
+	await wait(0.4)
+	if get_tree().root.size != Vector2i(640, 360):
+		fails.append("window 2x: %s" % get_tree().root.size)
+	await _press_action("right")
+	await wait(0.4)
+	if get_tree().root.size != Vector2i(960, 540):
+		fails.append("window 3x: %s" % get_tree().root.size)
+	# scaling: Fill uses the whole window, Sharp whole steps
+	get_tree().root.size = Vector2i(1000, 562)
+	await wait(0.4)
+	if sh.game_scale != 3.0:
+		fails.append("sharp scale %.3f in a 1000x562 window" % sh.game_scale)
+	pg.sel = row.call("scaling")
+	await _press_action("right")
+	await wait(0.2)
+	if absf(sh.game_scale - 3.122) > 0.01:
+		fails.append("fill scale %.3f" % sh.game_scale)
+	await shot("display_fill")
+	await _press_action("left")
+	get_tree().root.size = Vector2i(960, 540)
+	await wait(0.3)
+	# borders
+	pg.sel = row.call("borders")
+	await _press_action("right")
+	if sh.bg.color != Display.BORDER_COLORS[1]:
+		fails.append("borders: %s" % sh.bg.color)
+	# vsync by OK
+	pg.sel = row.call("vsync")
+	await _press_action("accept")
+	if DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED or bool(Game.settings.vsync):
+		fails.append("vsync off: mode %d" % DisplayServer.window_get_vsync_mode())
+	# frame cap: 30 then 60
+	pg.sel = row.call("fps")
+	await _press_action("right")
+	await _press_action("right")
+	if Engine.max_fps != 60:
+		fails.append("frame cap %d" % Engine.max_fps)
+	# unfocused: Pause + mute
+	pg.sel = row.call("unfocused")
+	await _press_action("right")
+	if int(Game.settings.unfocused) != 2:
+		fails.append("unfocused %d" % int(Game.settings.unfocused))
+	OS.set_environment("CT_FOCUS", "1")
+	Display.focus_changed(false)
+	if not get_tree().paused or not AudioServer.is_bus_mute(0):
+		fails.append("background: paused %s, muted %s" % [get_tree().paused, AudioServer.is_bus_mute(0)])
+	Display.focus_changed(true)
+	if get_tree().paused or AudioServer.is_bus_mute(0):
+		fails.append("back: paused %s, muted %s" % [get_tree().paused, AudioServer.is_bus_mute(0)])
+	OS.set_environment("CT_FOCUS", "")
+	# display mode: Borderless, Fullscreen (exclusive), back to Windowed
+	pg.sel = row.call("mode")
+	await _press_action("right")
+	await wait(0.5)
+	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
+		fails.append("borderless: mode %d" % DisplayServer.window_get_mode())
+	await _press_action("right")
+	await wait(0.5)
+	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+		fails.append("exclusive: mode %d" % DisplayServer.window_get_mode())
+	await shot("display_exclusive")
+	await _press_action("left")
+	await _press_action("left")
+	await wait(0.8)
+	if Fullscreen.is_on() or get_tree().root.size != Vector2i(960, 540):
+		fails.append("windowed again: fullscreen %s, size %s" % [Fullscreen.is_on(), get_tree().root.size])
+	await shot("display_after")
+	# Back to the main page, and out (saves)
+	await _press_action("cancel")
+	await wait(0.2)
+	if is_instance_valid(pg) and pg.is_inside_tree() and not pg.is_queued_for_deletion():
+		fails.append("Back didn't close the Display page")
+	await _press_action("cancel")
+	var f = Game._read_json(Game._path(Game.SETTINGS_PATH))
+	if not (f is Dictionary and int(f.get("fps_cap", -1)) == 2 and int(f.get("window_scale", -1)) == 3 and int(f.get("borders", -1)) == 1):
+		fails.append("settings file: %s" % [f])
+	print("[auto] display %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
 
 
 func _broken() -> void:
@@ -1188,11 +1335,13 @@ func _fullscreen_test() -> void:
 	if picked.v == -2:
 		fails.append("plain Enter/accept didn't close the choice afterwards")
 	# Settings row
-	var scr := SettingsScreen.new()
+	# desktop: Settings > Display > Display mode; web: the Fullscreen row
+	var scr := SettingsScreen.new("display" if Display.available() else "main")
 	main.cine_layer.add_child(scr)
-	var row := scr.rows.find_custom(func(r: Dictionary) -> bool: return r.get("key", "") == "fullscreen")
+	var key := "mode" if Display.available() else "fullscreen"
+	var row := scr.rows.find_custom(func(r: Dictionary) -> bool: return r.get("key", "") == key)
 	if row < 0:
-		fails.append("no Fullscreen row in Settings")
+		fails.append("no %s row in Settings" % key)
 	else:
 		var runner := func() -> void:
 			await scr.run()
@@ -1202,9 +1351,12 @@ func _fullscreen_test() -> void:
 		scr._follow_sel()
 		scr._refresh()
 		await shot("fs_settings_on")
-		_send("accept", true)
-		await wait(0.05)
-		_send("accept", false)
+		var a := "left" if key == "mode" else "accept"
+		for i in (2 if key == "mode" else 1):
+			_send(a, true)
+			await wait(0.05)
+			_send(a, false)
+			await wait(0.2)
 		await check.call("Settings row off", false)
 		await wait(0.3)
 		await shot("fs_settings_off")

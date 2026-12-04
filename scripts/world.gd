@@ -427,7 +427,7 @@ func _process(delta: float) -> void:
 	if stealth:
 		_update_guards(delta)
 	var want := 34.0 if Game.main.dialog.visible else 0.0
-	if Game.main.dialog.visible and Game.reduced_motion():
+	if Game.main.dialog.visible and Access.reduced_motion():
 		cam_bias = want
 	cam_bias = move_toward(cam_bias, want, delta * 120.0)
 	# a scripted shot (shot/shot_back) moves the camera itself, and holds it
@@ -446,6 +446,8 @@ func _process(delta: float) -> void:
 	_stuck_t = 0.0
 	if _solid_corners(player.position) > 0:
 		_unstick()
+	# read every frame, so a Run press while standing still toggles too
+	var run_on := Access.running()
 	var v := Input.get_vector("left", "right", "up", "down")
 	if v.length() > 0.2:
 		var d: int
@@ -454,7 +456,7 @@ func _process(delta: float) -> void:
 		else:
 			d = 0 if v.y > 0 else 1
 		player.face(d)
-		var running := Input.is_action_pressed("run")
+		var running := run_on
 		var spd := SPEED * (1.6 if running else 1.0)
 		if def.get("sneak", false) and not running:
 			spd *= 0.8
@@ -799,10 +801,10 @@ func _draw_alert() -> void:
 		return
 	var fill: ColorRect = alert_bar.get_node("fill")
 	fill.size.x = 11.0 * alert
-	fill.color = Pal.CANDLE if alert < 0.6 else Pal.BLOOD
+	fill.color = Access.calm(Pal.CANDLE) if alert < 0.6 else Access.danger()
 	var eye: TextureRect = alert_bar.get_node("eye")
 	eye.modulate.a = 0.4 + alert * 0.6
-	alert_bar.position.x = 296 + (randf_range(-1, 1) if alert > 0.6 and not Game.reduced_motion() else 0.0)
+	alert_bar.position.x = 296 + (randf_range(-1, 1) if alert > 0.6 and Access.jitter() else 0.0)
 
 
 # ------------------------------------------------------------- interact ----
@@ -886,7 +888,7 @@ func _cam_move(dest: Callable, k: float, t: float) -> void:
 	cam_follow = false
 	var from := cam.position
 	var k0 := cam.zoom.x
-	if Game.reduced_motion() or t <= 0.0:
+	if Access.reduced_motion() or t <= 0.0:
 		cam.zoom = Vector2(k, k)
 		cam.position = dest.call()
 		return

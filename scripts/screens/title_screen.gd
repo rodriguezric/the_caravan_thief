@@ -93,7 +93,7 @@ func _draw_fx() -> void:
 func run() -> String:
 	# The title surfaces slowly, letter by letter, over a low hum.
 	Sfx.play("hum", 1.0, -4.0)
-	var step := 0.0 if Game.reduced_motion() else 0.09
+	var step := 0.0 if Access.reduced_motion() else 0.09
 	for i in letters.size():
 		var l: Label = letters[i]
 		var tw := create_tween()

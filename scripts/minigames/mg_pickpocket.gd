@@ -78,7 +78,7 @@ func auto_result(win: bool) -> Dictionary:
 
 
 func _draw_game(d: Node2D) -> void:
-	var o := Vector2(randf_range(-1, 1), 0) if shake_t > 0.0 and not Game.reduced_motion() else Vector2.ZERO
+	var o := Vector2(randf_range(-1, 1), 0) if shake_t > 0.0 and not Access.reduced_motion() else Vector2.ZERO
 	# the mark, from behind, three times life size; he turns his head as he looks
 	var turn_dir := 1 if att > 0.6 else 1
 	var tex_ := Art.person(mark_spec, 1 if att < 0.55 else 2, 0, "angry" if shake_t > 0.0 else "", "walk")
@@ -100,12 +100,12 @@ func _draw_game(d: Node2D) -> void:
 	# his attention: an eye that fills, then turns red
 	var ec := Vector2(40, 30)
 	d.draw_circle(ec, 13.0, Pal.INK)
-	d.draw_circle(ec, 11.0, Pal.WHITE.lerp(Pal.BLOOD, clampf((att - 0.4) * 2.0, 0.0, 1.0)))
+	d.draw_circle(ec, 11.0, Pal.WHITE.lerp(Access.danger(), clampf((att - 0.4) * 2.0, 0.0, 1.0)))
 	d.draw_circle(ec, 4.0 + att * 4.0, Pal.INK)
-	bar(d, Vector2(20, 48), 40, 5, att, Pal.LEMON if att < 0.72 else Pal.BLOOD)
+	bar(d, Vector2(20, 48), 40, 5, att, Access.calm(Pal.LEMON) if att < 0.72 else Access.danger())
 	d.draw_rect(Rect2(Vector2(20 + 40 * 0.72, 46), Vector2(1, 9)), Pal.WHITE)
 	# reach progress and twitches
 	bar(d, Vector2(220, 10), 90, 6, reach, Pal.BRASS)
 	for k2 in max_twitch:
 		d.draw_rect(Rect2(Vector2(220 + k2 * 12, 20), Vector2(8, 8)), Pal.INK)
-		d.draw_rect(Rect2(Vector2(221 + k2 * 12, 21), Vector2(6, 6)), Pal.BLOOD if k2 < twitches else Pal.INK2)
+		d.draw_rect(Rect2(Vector2(221 + k2 * 12, 21), Vector2(6, 6)), Access.danger() if k2 < twitches else Pal.INK2)

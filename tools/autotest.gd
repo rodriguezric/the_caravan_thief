@@ -28,6 +28,10 @@ extends Node
 ##                    scrolling in Settings/Achievements, a tap-the-screen minigame
 ##   fullscreen       F11, Alt+Enter (over an open choice), the Settings row and
 ##                    the title corner button; window vs. setting vs. file
+##   access           Settings > Accessibility: every option's effect measured
+##                    (shake per level, flash alpha, toggle run, auto-advance,
+##                    colour assist, assist damage / pace / achievements), the
+##                    help lines fitting, old on/off settings migrating
 ##   rebind           Settings > Controls: rebind a key and a pad button by real
 ##                    presses, a conflict swapping, F11 / Alt refused, the
 ##                    prompts following, reset; CT_PHASE=2 checks a saved
@@ -600,6 +604,9 @@ func _run(scenario: String) -> void:
 		"rebind":
 			await _rebind_test()
 			get_tree().quit()
+		"access":
+			await _access_test()
+			get_tree().quit()
 		"help":
 			# every line the battle help bar can show, measured against its width
 			Game.new_run()
@@ -812,6 +819,163 @@ func _press_action(a: String) -> void:
 	await wait(0.06)
 	_send(a, false)
 	await wait(0.25)
+
+
+func _max_shake(level: int) -> int:
+	Game.settings.shake = level
+	main.shake(4.0, 0.6)
+	var most := 0
+	for i in 30:
+		await get_tree().process_frame
+		most = maxi(most, int(maxf(absf(main.world_root.position.x), absf(main.world_root.position.y))))
+	await wait(0.4)
+	return most
+
+
+func _access_test() -> void:
+	var fails := []
+	var fail := func(m: String) -> void:
+		fails.append(m)
+		print("[auto] access: " + m)
+	Game.new_run()
+	_preset()
+	# old files: shake on/off, reduced motion, migrate
+	var old := {"shake": false, "reduced_motion": true}
+	Access.clean_settings(old)
+	if old.shake != 0 or old.flashes != 0 or not old.reduced_motion:
+		fail.call("migration from shake=false: %s" % [old])
+	old = {"shake": true}
+	Access.clean_settings(old)
+	if old.shake != 2:
+		fail.call("migration from shake=true: %s" % [old])
+	Game.run.scene = "S1"
+	var act: Node = main.story.acts.act1
+	main.story.part = act
+	main.load_map(act.waystation_map(), Vector2i(5, 5), 0)
+	main.fade_rect.color.a = 0.0
+	await wait(0.6)
+	# screen shake: Off / Low / Full
+	var sh := [await _max_shake(0), await _max_shake(1), await _max_shake(2)]
+	print("[auto] access shake off/low/full: %s" % [sh])
+	if sh[0] != 0 or sh[1] < 1 or sh[1] > 2 or sh[2] < 3:
+		fail.call("shake offsets %s" % [sh])
+	# flashes
+	var al := []
+	for lv in [0, 1]:
+		Game.settings.flashes = lv
+		main.flash(Pal.WHITE, 0.4, 0.85)
+		al.append(main.fade_rect.color.a)
+		await wait(0.5)
+	print("[auto] access flash alpha full/reduced: %s" % [al])
+	if absf(al[0] - 0.85) > 0.01 or absf(al[1] - 0.85 * 0.35) > 0.01:
+		fail.call("flash alpha %s" % [al])
+	Game.settings.flashes = 0
+	# toggle run: one press runs, the next walks
+	Game.settings.run_toggle = true
+	Access.running_on = false
+	var dir_box := {"d": "down"}
+	var walk_d := func() -> float:
+		var p0: Vector2 = main.world.player.position
+		_send(dir_box.d, true)
+		await wait(0.5)
+		_send(dir_box.d, false)
+		await wait(0.2)
+		var dd: float = main.world.player.position.distance_to(p0)
+		main.world.player.position = p0
+		return dd
+	# the most open way from here
+	var best := 0.0
+	for dn in ["down", "up", "left", "right"]:
+		dir_box.d = dn
+		var dd: float = await walk_d.call()
+		if dd > best:
+			best = dd
+			dir_box.best = dn
+	dir_box.d = dir_box.get("best", "down")
+	var d_walk: float = await walk_d.call()
+	await _press_action("run")
+	var d_run: float = await walk_d.call()
+	await _press_action("run")
+	var d_walk2: float = await walk_d.call()
+	print("[auto] access toggle run walk/run/walk: %.1f %.1f %.1f" % [d_walk, d_run, d_walk2])
+	if d_run < d_walk * 1.3 or d_walk2 > d_walk * 1.15:
+		fail.call("toggle run distances %.1f %.1f %.1f" % [d_walk, d_run, d_walk2])
+	Game.settings.run_toggle = false
+	# auto-advance: an unpressed page moves on by itself
+	var d: DialogBox = main.dialog
+	for on in [false, true]:
+		Game.settings.auto_advance = on
+		var done := {}
+		var sayer := func() -> void:
+			await d.say(["A short page for the reading pause."], "", {})
+			done.ok = true
+		sayer.call()
+		await wait(4.0)
+		if done.get("ok", false) != on:
+			fail.call("auto-advance %s: page done %s after 4 s" % [on, done.get("ok", false)])
+		if not done.get("ok", false):
+			await _press_action("accept")
+			await wait(0.5)
+	Game.settings.auto_advance = false
+	# colour assist: danger cues change colour
+	Game.settings.colour_assist = true
+	if Access.danger() != Access.ASSIST_DANGER or Access.calm(Pal.CANDLE) != Access.ASSIST_CALM:
+		fail.call("colour assist colours")
+	var pick := Minigame.create("pickpocket", {})
+	main.cine_layer.add_child(pick)
+	pick.set("att", 0.95)
+	await wait(0.3)
+	await shot("access_colour_pickpocket")
+	pick.queue_free()
+	Game.settings.colour_assist = false
+	if Access.danger() != Pal.BLOOD:
+		fail.call("colour assist off: danger %s" % Access.danger())
+	# assist mode: half damage to the crew, 80% minigame pace, skill medals locked
+	var taken := []
+	for on in [false, true]:
+		Game.settings.assist = on
+		var b := Battle.new()
+		main.battle_layer.add_child(b)
+		b.setup(act._jackal_battle())
+		await wait(0.3)
+		var rook: BattleUnit = b.unit("rook")
+		var hp0 := rook.hp
+		await b.hit(rook, 10, {"sure": true, "no_counter": true})
+		taken.append(hp0 - rook.hp)
+		rook.hp = hp0
+		b.queue_free()
+		Engine.time_scale = 1.0
+		await wait(0.5)
+	print("[auto] access damage taken normal/assist: %s" % [taken])
+	if taken[0] != 10 or taken[1] != 5:
+		fail.call("damage %s" % [taken])
+	Game.settings.assist = true
+	var g := Minigame.create("lockpick", {})
+	main.cine_layer.add_child(g)
+	var dt: float = await g.frame()
+	var real := get_process_delta_time()
+	g.queue_free()
+	if absf(dt - real * 0.8) > 0.002:
+		fail.call("minigame pace %.4f vs %.4f" % [dt, real])
+	Game.unlock_achievement("lock_perfect")
+	Game.unlock_achievement("searched")
+	if Game.has_achievement("lock_perfect") or not Game.has_achievement("searched"):
+		fail.call("assist achievements: lock_perfect %s, searched %s" % [Game.has_achievement("lock_perfect"), Game.has_achievement("searched")])
+	Game.settings.assist = false
+	# the page: help lines fit
+	var scr := SettingsScreen.new("access")
+	main.cine_layer.add_child(scr)
+	await wait(0.2)
+	for i in scr.rows.size():
+		var h := str(scr.rows[i].get("help", ""))
+		if Art.text_width(h) > 300:
+			fail.call("help too wide (%d px): %s" % [Art.text_width(h), h])
+	scr.sel = 6
+	scr._refresh()
+	await wait(0.2)
+	await shot("access_page")
+	scr.queue_free()
+	print("[auto] access %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
 
 
 func _raw_key(code: Key, alt: bool = false) -> void:

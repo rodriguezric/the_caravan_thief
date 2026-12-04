@@ -1,5 +1,37 @@
 # Patch Notes
 
+## 2026-12-04 09:37 EST — `feature_accessibility_options` (v0.14.0)
+
+The full accessibility set: screen shake levels, fewer flashes, toggle run, auto-advancing text, colour assist and assist mode.
+
+- Settings > Accessibility now has, each with a help line under the list:
+  - Reduced motion (as before).
+  - Screen shake Off / Low / Full (an old on/off setting carries over).
+  - Flashes Full / Reduced: screen flashes at about a third, and the
+    stealth meter no longer jitters.
+  - Toggle run: press Run once to run, again to walk (touch keeps pushing
+    the stick far to run).
+  - Auto-advance text: each page moves on by itself after a reading pause;
+    choices still wait for you.
+  - Colour assist: danger cues (the stealth meter, a mark's eye, slips and
+    twitches) go orange on blue instead of red on yellow, and the minigame
+    help says so.
+  - Assist mode: your crew takes half damage and minigames run at 80% pace.
+    Story, choice and ending achievements still unlock; the five that
+    measure doing it unaided (Untouchable, Ghost of the Dry Well,
+    Locksmith, Featherlight, Greedy Hands) don't while it's on.
+  - Text speed and battle speed (as before).
+- New `scripts/access.gd` (`Access`, with its own `DEFAULTS` and
+  `clean_settings()`); every motion, shake, flash, run, auto-advance,
+  colour, damage, pace and achievement check reads `Access`, never the
+  settings dictionary (`main.gd`, `world.gd`, `dialog.gd`, `battle.gd`,
+  `minigame.gd`, `mg_lockpick.gd`, `mg_pickpocket.gd`, `achievements.gd`,
+  `game.gd`, and the 20 reduced-motion checks).
+- New autotest `CT_TEST=access` measures each effect (shake offsets per
+  level, flash alpha, walking distance with toggle run, an unpressed page
+  moving on, colours, damage taken 10 vs 5, minigame pace, a skill medal
+  held back while a choice one unlocks, help lines fitting, migration).
+
 ## 2026-12-04 09:26 EST — `feature_key_rebinding` (v0.13.0)
 
 Keys and gamepad buttons can be rebound in Settings > Controls.

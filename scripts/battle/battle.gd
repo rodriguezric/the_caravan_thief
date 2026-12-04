@@ -1117,6 +1117,9 @@ func hit(tgt: BattleUnit, dmg: int, opts: Dictionary = {}) -> void:
 		dmg = maxi(1, dmg / 2)
 	if src != null and src.side == "enemy" and tgt.has("marked"):
 		dmg = int(dmg * 1.25)
+	# assist mode (Access): your crew takes half
+	if tgt.side == "party" and dmg > 0:
+		dmg = maxi(1, roundi(dmg * Access.damage_k()))
 	tgt.hp = maxi(0, tgt.hp - dmg)
 	if tgt.side == "party":
 		stats.taken += dmg
@@ -1241,7 +1244,7 @@ func critical(c: Vector2) -> void:
 func hitstop(dur: float) -> void:
 	## Freeze everything for a few frames on impact. Overlapping stops and
 	## slow-motions are counted, so the speed always comes back exactly.
-	if Game.reduced_motion():
+	if Access.reduced_motion():
 		return
 	_stops += 1
 	_apply_time()
@@ -1251,7 +1254,7 @@ func hitstop(dur: float) -> void:
 
 
 func slowmo(k: float, dur: float) -> void:
-	if Game.reduced_motion():
+	if Access.reduced_motion():
 		await wait(0.2)
 		return
 	_slows += 1
@@ -1279,7 +1282,7 @@ func _apply_time() -> void:
 
 func punch(p: Vector2, amt: float = 0.05, t_: float = 0.22) -> void:
 	## A quick camera push toward the point of impact, easing back out.
-	if Game.reduced_motion():
+	if Access.reduced_motion():
 		return
 	var tw := create_tween()
 	tw.tween_method(func(z: float) -> void:

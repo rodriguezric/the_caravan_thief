@@ -26,6 +26,8 @@ var page := "main"
 ## Controls page: the action waiting for a new key or button, and the
 ## seconds left before it gives up.
 var capturing := ""
+## Accessibility page: the selected row's help line.
+var help_l: Label
 var capture_left := 0.0
 const CAPTURE_SECS := 5.0
 
@@ -60,10 +62,15 @@ static func page_rows(p: String) -> Array:
 		"access":
 			return [
 				{"kind": "header", "text": "ACCESSIBILITY"},
-				{"kind": "toggle", "key": "reduced_motion", "text": "Reduced motion"},
-				{"kind": "toggle", "key": "shake", "text": "Screen shake"},
-				{"kind": "choice", "key": "text_speed", "text": "Text speed", "opts": ["Slow", "Normal", "Fast"]},
-				{"kind": "choice", "key": "battle_speed", "text": "Battle speed", "opts": ["Normal", "Fast"]},
+				{"kind": "toggle", "key": "reduced_motion", "text": "Reduced motion", "help": "No slides, bobs, camera punches or pops."},
+				{"kind": "choice", "key": "shake", "text": "Screen shake", "opts": Access.SHAKES, "help": "How hard the screen shakes on hits and impacts."},
+				{"kind": "choice", "key": "flashes", "text": "Flashes", "opts": Access.FLASHES, "help": "Reduced: dimmer flashes, no jittering meters."},
+				{"kind": "toggle", "key": "run_toggle", "text": "Toggle run", "help": "On: press Run once to run, again to walk."},
+				{"kind": "toggle", "key": "auto_advance", "text": "Auto-advance text", "help": "Text moves on by itself. Choices still wait."},
+				{"kind": "toggle", "key": "colour_assist", "text": "Colour assist", "help": "Danger shows orange on blue, not red on yellow."},
+				{"kind": "toggle", "key": "assist", "text": "Assist mode", "help": "Half damage, slower minigames. No skill medals."},
+				{"kind": "choice", "key": "text_speed", "text": "Text speed", "opts": ["Slow", "Normal", "Fast"], "help": "How fast dialog types out."},
+				{"kind": "choice", "key": "battle_speed", "text": "Battle speed", "opts": ["Normal", "Fast"], "help": "How fast battle animations play."},
 			]
 	var more: Array = []
 	if Display.available():
@@ -170,7 +177,8 @@ func _init(p_page: String = "main") -> void:
 	rows = page_rows(page)
 	panel = Art.make_box("box")
 	panel.position = Vector2(6, 24)
-	panel.size = Vector2(308, 136)
+	# the Accessibility page keeps a line under the list for the row's help
+	panel.size = Vector2(308, 136 if page != "access" else 124)
 	panel.clip_contents = true
 	add_child(panel)
 	for i in rows.size():
@@ -201,6 +209,9 @@ func _init(p_page: String = "main") -> void:
 	panel.add_child(cursor)
 	note = Art.label("", Pal.TEXT_DIM)
 	note.position = Vector2(6, 166)
+	help_l = Art.label("", Pal.CREAM)
+	help_l.position = Vector2(8, 151)
+	add_child(help_l)
 	_set_note()
 	add_child(note)
 	sel = 1
@@ -265,6 +276,7 @@ func _refresh() -> void:
 				v.text = ""
 	cursor.position = Vector2(4 - (1 if fmod(t, 0.5) < 0.25 else 0), _row_y(sel))
 	cursor.visible = (labels[sel] as Label).visible
+	help_l.text = str(rows[sel].get("help", ""))
 
 
 func tap(p: Vector2) -> bool:
@@ -386,6 +398,9 @@ func _flip(key: String) -> void:
 		Fullscreen.toggle()
 	else:
 		Game.settings[key] = not Game.settings[key]
+	if key == "run_toggle":
+		# start walking whichever way it went
+		Access.running_on = false
 
 
 func _selectable(i: int) -> bool:
@@ -466,7 +481,7 @@ func _do_action(key: String) -> void:
 	var q := ""
 	match key:
 		"reset_settings":
-			q = "Reset volume, motion, shake, text and battle speed to their defaults? Your progress is not touched."
+			q = "Reset volume, display and accessibility settings to their defaults? Your progress and key bindings are not touched."
 		"clear_progress":
 			q = "Clear progress? This deletes every saved journey, every ending, legacy record, record and achievement. Settings stay."
 			if Build.is_web():

@@ -552,6 +552,9 @@ func _run(scenario: String) -> void:
 		"touch_targets":
 			await _touch_targets_test()
 			get_tree().quit()
+		"choices":
+			_choices_test()
+			get_tree().quit()
 		"touch_screens":
 			await _touch_screens_test()
 			get_tree().quit()
@@ -659,6 +662,98 @@ func _tap_game(p: Vector2) -> void:
 	await get_tree().process_frame
 	_finger(_to_window(p), false)
 	await wait(0.25)
+
+
+func _choices_test() -> void:
+	## CT_TEST=choices: every option of every choice in the story scripts fits
+	## one line of the choice box. Pulls inline arrays, arrays held in a
+	## variable of the same script, and {"text": ...} dicts. PASS/FAIL line.
+	var strs := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
+	var texts := RegEx.create_from_string("\"text\":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+	var calls := RegEx.create_from_string("(?:choose|\\.ask)\\(")
+	var n := 0
+	var bad := []
+	var files := []
+	for d in ["res://scripts/story/", "res://scripts/screens/", "res://scripts/"]:
+		for f in DirAccess.get_files_at(d):
+			if f.ends_with(".gd"):
+				files.append(d + f)
+	for path in files:
+		var src := FileAccess.get_file_as_string(path)
+		for m in calls.search_all(src):
+			# the call's arguments, by bracket counting
+			var i := m.get_end()
+			var depth := 1
+			var args := []
+			var cur := ""
+			var in_str := false
+			while i < src.length() and depth > 0:
+				var ch := src[i]
+				if in_str:
+					cur += ch
+					if ch == "\\":
+						i += 1
+						cur += src[i]
+					elif ch == "\"":
+						in_str = false
+				else:
+					if ch == "\"":
+						in_str = true
+						cur += ch
+					elif ch in "([{":
+						depth += 1
+						cur += ch
+					elif ch in ")]}":
+						depth -= 1
+						if depth > 0:
+							cur += ch
+					elif ch == "," and depth == 1:
+						args.append(cur.strip_edges())
+						cur = ""
+					else:
+						cur += ch
+				i += 1
+			args.append(cur.strip_edges())
+			if args.size() < 2:
+				continue
+			var opt: String = args[1]
+			if not opt.begins_with("["):
+				if not opt.is_valid_identifier():
+					continue
+				# a variable: its array literal in the same script, plus
+				# whatever gets appended to it
+				var vr := RegEx.create_from_string("var " + opt + "\\s*:?=\\s*(\\[[^\\n]*(?:\\n\\t+[^\\n]*)*?\\])")
+				var vm := vr.search(src)
+				var parts := [vm.get_string(1) if vm else ""]
+				for am in RegEx.create_from_string(opt + "\\.append\\(([^\\n]*)\\)").search_all(src):
+					parts.append(am.get_string(1))
+				opt = " ".join(parts)
+			for t in _option_strings(opt, strs, texts):
+				n += 1
+				if not DialogBox.choice_fits(t):
+					bad.append("%s: %s (%d px)" % [path.get_file(), t, int(Art.text_width(t))])
+	# options built from item names ("Give back what?")
+	for id in Data.ITEMS:
+		n += 1
+		if not DialogBox.choice_fits(str(Data.ITEMS[id].name)):
+			bad.append("item name %s" % Data.ITEMS[id].name)
+	for b in bad:
+		print("[auto] choices overflow ", b)
+	print("[auto] choices %s: %d options, %d overflow" % ["PASS" if bad.is_empty() else "FAIL", n, bad.size()])
+
+
+func _option_strings(opt: String, strs: RegEx, texts: RegEx) -> Array:
+	## The option texts in an options expression: the "text" of each
+	## {"text": ...} dict, and every other string literal outside the dicts.
+	var out := []
+	var dicts := RegEx.create_from_string("\\{[^{}]*\\}")
+	for d in dicts.search_all(opt):
+		var tm := texts.search(d.get_string())
+		if tm:
+			out.append(tm.get_string(1).replace("\\\"", "\""))
+	for sm in strs.search_all(dicts.sub(opt, "", true)):
+		out.append(sm.get_string(1).replace("\\\"", "\""))
+	return out
 
 
 func _touch_screens_test() -> void:

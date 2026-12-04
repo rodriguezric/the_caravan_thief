@@ -552,6 +552,18 @@ func _run(scenario: String) -> void:
 		"touch_targets":
 			await _touch_targets_test()
 			get_tree().quit()
+		"help":
+			# every line the battle help bar can show, measured against its width
+			Game.new_run()
+			_preset()
+			var bad := 0
+			var all: Array = Battle.help_samples()
+			for t in all:
+				if not Battle.help_fits(t):
+					bad += 1
+					print("[auto] help overflows (%d px): %s" % [int(Art.text_width(t)), t])
+			print("[auto] help %s: %d lines, %d overflow" % ["PASS" if bad == 0 else "FAIL", all.size(), bad])
+			get_tree().quit()
 		"balance":
 			# each key fight several times with a sensible autopilot
 			var cases := [

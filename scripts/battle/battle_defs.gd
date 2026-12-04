@@ -13,20 +13,20 @@ const SKILLS := {
 	"quickcut": {"name": "Quickcut", "desc": "Three fast cuts. Each one weaker, all of them rude.", "cost": 4, "kind": "dmg", "target": "enemy", "power": 0.55, "hits": 3, "anim": "flurry"},
 	"feint": {"name": "Feint", "desc": "Fake left, stab right. The target's guard drops for two turns.", "cost": 3, "kind": "dmg", "target": "enemy", "power": 0.8, "anim": "feint", "status": "exposed"},
 	"grit": {"name": "Dirty Trick", "desc": "A fistful of road grit in the eyes. The target loses its next action.", "cost": 5, "kind": "debuff", "target": "enemy", "power": 0.3, "anim": "throw", "status": "dazed"},
-	"tumble": {"name": "Tumble", "desc": "Roll out of reach. Rook dodges everything aimed at him until his next turn.", "cost": 3, "kind": "buff", "target": "self", "anim": "tumble", "status": "evasive"},
+	"tumble": {"name": "Tumble", "help": "Roll out of reach. Dodge everything until Rook's next turn.", "desc": "Roll out of reach. Rook dodges everything aimed at him until his next turn.", "cost": 3, "kind": "buff", "target": "self", "anim": "tumble", "status": "evasive"},
 	# --- the blade's arts (Rook, once he carries it) ---------------------------
-	"omen_edge": {"name": "Omen Edge", "desc": "See the opening before it opens. A certain critical strike.", "cost": 0, "kind": "dmg", "target": "enemy", "power": 1.5, "anim": "omen_edge", "sword": true, "suspicion": 1, "tier": 1, "crit": true},
-	"parry_sight": {"name": "Parry Sight", "desc": "Watch the next blow coming and turn it back on whoever throws it.", "cost": 0, "kind": "buff", "target": "self", "anim": "parry", "sword": true, "suspicion": 1, "tier": 1, "status": "counter"},
-	"thousand": {"name": "Thousand Hands", "desc": "Time stops for everyone but the bearer. Strikes every enemy.", "cost": 0, "kind": "dmg", "target": "all", "power": 1.3, "anim": "thousand", "sword": true, "suspicion": 2, "tier": 2},
-	"mine": {"name": "Mine", "desc": "Take what they have. Drains life from the target into Rook.", "cost": 0, "kind": "dmg", "target": "enemy", "power": 1.4, "anim": "mine", "sword": true, "suspicion": 2, "tier": 3, "drain": 0.6},
+	"omen_edge": {"name": "Omen Edge", "help": "See the opening first. A certain critical strike.", "desc": "See the opening before it opens. A certain critical strike.", "cost": 0, "kind": "dmg", "target": "enemy", "power": 1.5, "anim": "omen_edge", "sword": true, "suspicion": 1, "tier": 1, "crit": true},
+	"parry_sight": {"name": "Parry Sight", "help": "See the next blow coming and turn it back.", "desc": "Watch the next blow coming and turn it back on whoever throws it.", "cost": 0, "kind": "buff", "target": "self", "anim": "parry", "sword": true, "suspicion": 1, "tier": 1, "status": "counter"},
+	"thousand": {"name": "Thousand Hands", "help": "Time stops for all but the bearer. Hits every enemy.", "desc": "Time stops for everyone but the bearer. Strikes every enemy.", "cost": 0, "kind": "dmg", "target": "all", "power": 1.3, "anim": "thousand", "sword": true, "suspicion": 2, "tier": 2},
+	"mine": {"name": "Mine", "help": "Take what they have: their life, into Rook.", "desc": "Take what they have. Drains life from the target into Rook.", "cost": 0, "kind": "dmg", "target": "enemy", "power": 1.4, "anim": "mine", "sword": true, "suspicion": 2, "tier": 3, "drain": 0.6},
 	# --- Mara --------------------------------------------------------------
-	"pin": {"name": "Pinning Shot", "desc": "An arrow through the shadow. The target's next turn comes much later.", "cost": 4, "kind": "dmg", "target": "enemy", "power": 0.9, "anim": "pin", "status": "pinned"},
+	"pin": {"name": "Pinning Shot", "help": "An arrow through the shadow. Their next turn comes much later.", "desc": "An arrow through the shadow. The target's next turn comes much later.", "cost": 4, "kind": "dmg", "target": "enemy", "power": 0.9, "anim": "pin", "status": "pinned"},
 	"volley": {"name": "Volley", "desc": "Five arrows into the sky, and down on every enemy.", "cost": 7, "kind": "dmg", "target": "all", "power": 0.7, "anim": "volley"},
 	"dressing": {"name": "Field Dressing", "desc": "A scout's bandage, tight and fast. Restores HP to one ally.", "cost": 4, "kind": "heal", "target": "ally", "power": 34, "anim": "heal"},
 	"cover": {"name": "Cover", "desc": "Mara stands in front of an ally and takes their next hit.", "cost": 3, "kind": "buff", "target": "ally", "anim": "cover", "status": "covered"},
 	# --- Fen -----------------------------------------------------------------
-	"caltrops": {"name": "Caltrops", "desc": "Iron spikes across the ground. Every enemy is hurt when it moves to act.", "cost": 4, "kind": "debuff", "target": "all", "anim": "caltrops", "status": "caltrops"},
-	"old_tale": {"name": "Old Tale", "desc": "A long, distracting story. The target's attacks weaken for three turns.", "cost": 4, "kind": "debuff", "target": "enemy", "anim": "tale", "status": "weak"},
+	"caltrops": {"name": "Caltrops", "help": "Iron spikes on the ground. Every foe is hurt when it acts.", "desc": "Iron spikes across the ground. Every enemy is hurt when it moves to act.", "cost": 4, "kind": "debuff", "target": "all", "anim": "caltrops", "status": "caltrops"},
+	"old_tale": {"name": "Old Tale", "help": "A long, distracting story. Their attacks weaken for 3 turns.", "desc": "A long, distracting story. The target's attacks weaken for three turns.", "cost": 4, "kind": "debuff", "target": "enemy", "anim": "tale", "status": "weak"},
 	"rally": {"name": "Rally", "desc": "\"Hold the line, you lot!\" Raises the whole crew's attack.", "cost": 6, "kind": "buff", "target": "party", "anim": "rally", "status": "rallied"},
 	# --- Wick & Bracken ------------------------------------------------------
 	"pebbles": {"name": "Pebble Storm", "desc": "Wick empties his pockets at everyone.", "cost": 4, "kind": "dmg", "target": "all", "power": 0.5, "anim": "pebbles"},
@@ -37,7 +37,7 @@ const SKILLS := {
 const SWORD_ARTS := ["omen_edge", "parry_sight", "thousand", "mine"]
 
 ## What the SWORD menu offers before any art: a look ahead at the round.
-const FOREKNOW := {"name": "Foreknowledge", "desc": "See what every enemy means to do this round. Doesn't use your turn.", "target": "none"}
+const FOREKNOW := {"name": "Foreknowledge", "help": "See what every enemy will do this round. Costs no turn.", "desc": "See what every enemy means to do this round. Doesn't use your turn.", "target": "none"}
 
 ## Each fighter's weapon: their plain ATTACK (attack is its name in battle)
 ## and a little of its story, for the Skills window.
@@ -162,10 +162,10 @@ static func enemy(kind: String, over: Dictionary = {}) -> Dictionary:
 				"ko": "kneel", "steal": ""}
 		"factor":
 			d = {"name": "The Factor", "spec": "factor_ledger", "hp": 240, "atk": 12, "def": 5, "spd": 9, "style": "magic", "boss": true, "scale": 2.2,
-				"moves": [{"name": "Appraise", "kind": "debuff", "target": "bearer", "status": "marked", "fx": "seal", "text": "looks at the bearer the way one looks at a column of numbers."},
-					{"name": "Debit", "power": 1.1, "fx": "seal", "kind": "drain", "text": "writes a figure in the ledger. Someone's strength leaves them."},
-					{"name": "Seal", "kind": "seal", "target": "bearer", "fx": "seal", "text": "stamps a brass seal on the air. The blade will not answer for a while."},
-					{"name": "Claim", "power": 1.6, "fx": "seal", "target": "bearer", "kind": "claim", "weight": 0.7, "text": "reaches for the bearer. The more the blade is used, the harder he pulls."}],
+				"moves": [{"name": "Appraise", "kind": "debuff", "target": "bearer", "status": "marked", "fx": "seal", "help": "looks at the bearer like a column of numbers.", "text": "looks at the bearer the way one looks at a column of numbers."},
+					{"name": "Debit", "power": 1.1, "fx": "seal", "kind": "drain", "help": "writes a figure in the ledger. Someone weakens.", "text": "writes a figure in the ledger. Someone's strength leaves them."},
+					{"name": "Seal", "kind": "seal", "target": "bearer", "fx": "seal", "help": "stamps a brass seal on the air. The blade goes quiet.", "text": "stamps a brass seal on the air. The blade will not answer for a while."},
+					{"name": "Claim", "power": 1.6, "fx": "seal", "target": "bearer", "kind": "claim", "weight": 0.7, "help": "reaches for the bearer. The blade pulls him closer.", "text": "reaches for the bearer. The more the blade is used, the harder he pulls."}],
 				"ko": "kneel", "steal": "ledger", "focus": "bearer"}
 	d = d.duplicate(true)
 	d.merge(over, true)

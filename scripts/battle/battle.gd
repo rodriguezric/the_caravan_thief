@@ -551,14 +551,15 @@ func _player_turn(u: BattleUnit) -> Dictionary:
 		var all_opts := {"attack": {"text": "ATTACK"}, "skill": {"text": "SKILL", "enabled": not u.data.get("skills", []).is_empty()},
 			"sword": {"text": "SWORD", "enabled": not u.has("sealed")},
 			"item": {"text": "ITEM", "enabled": _supply_list().size() > 0}, "guard": {"text": "GUARD"}, "act": {"text": "ACT", "enabled": not _act_list(u).is_empty()}}
-		var helps := {"attack": "Strike with your weapon.", "skill": "Use a technique (costs TP).", "sword": "Call on the blade. Free, strong, and it raises Suspicion." if not u.has("sealed") else "SEALED. The blade will not answer.",
-			"item": "Use something from your pack.", "guard": "Brace. Take less damage and recover 2 TP.", "act": "Steal, talk, run, or do what this fight needs."}
+		var helps := COMMAND_HELP.duplicate()
+		if u.has("sealed"):
+			helps.sword = COMMAND_HELP.sealed
 		var opts := keys.map(func(k: String) -> Dictionary: return all_opts[k])
 		cmd_menu = Menu.make(ui_root, opts, Vector2(4, 138), Vector2(100, 37), 2)
 		cmd_menu.cancellable = false
 		_pop_in(cmd_menu)
 		cmd_menu.moved.connect(func(i: int) -> void:
-			help_l.text = helps[keys[i]])
+			_help(helps[keys[i]]))
 		var c := await cmd_menu.ask()
 		cmd_menu.queue_free()
 		var plan := {}
@@ -748,10 +749,7 @@ func _sub_menu(u: BattleUnit, kind: String) -> Dictionary:
 	var m := Menu.make(ui_root, opts, Vector2(106, 176 - h), Vector2(210, h))
 	m.moved.connect(func(i: int) -> void:
 		if i < list.size():
-			var d: String = list[i].get("desc", "")
-			if kind == "sword" and list[i].has("suspicion"):
-				d = "[SUSPICION +%d] " % int(list[i].suspicion) + d
-			help_l.text = d)
+			_help(sub_help(list[i], kind)))
 	_pop_in(m)
 	var r := await m.ask()
 	m.queue_free()
@@ -790,7 +788,7 @@ func choose_target(units: Array) -> BattleUnit:
 			info += "  > " + str(u.intent.get("name", "?"))
 		if u.side == "party":
 			info = "%s ...or is it? (an ally)" % u.uname
-		help_l.text = info
+		_help(info)
 		await get_tree().process_frame
 		if Input.is_action_just_pressed("right") or Input.is_action_just_pressed("down"):
 			idx = (idx + 1) % alive.size()
@@ -1287,6 +1285,102 @@ func punch(p: Vector2, amt: float = 0.05, t_: float = 0.22) -> void:
 		stage.position = p - p * z, 1.0 + amt, 1.0, t_).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
+## What fits on the one-line help bar (box 308 wide, text inset 6 each side).
+const HELP_W := 296.0
+const COMMAND_HELP := {"attack": "Strike with your weapon.", "skill": "Use a technique (costs TP).",
+	"sword": "Call on the blade. Free, strong, and it raises Suspicion.", "sealed": "SEALED. The blade will not answer.",
+	"item": "Use something from your pack.", "guard": "Brace. Take less damage and recover 2 TP.",
+	"act": "Steal, talk, run, or do what this fight needs."}
+
+
+func _help(text: String) -> void:
+	## Everything on the help bar goes through here; in debug builds a line
+	## that doesn't fit says so ("help overflows").
+	help_l.text = text
+	if OS.is_debug_build() and not help_fits(text):
+		push_warning("Battle: help overflows (%d > %d px): %s" % [int(Art.text_width(text)), int(HELP_W), text])
+
+
+static func help_fits(text: String) -> bool:
+	return Art.text_width(text) <= HELP_W
+
+
+static func sub_help(e: Dictionary, kind: String) -> String:
+	## A skill, art, item or act's line on the help bar: its terse "help"
+	## if it has one, else its desc.
+	var d: String = e.get("help", e.get("desc", ""))
+	if kind == "sword" and e.has("suspicion"):
+		d = "[SUSPICION +%d] " % int(e.suspicion) + d
+	return d
+
+
+static func foresight_line(seen: Array) -> String:
+	## What foreknowledge saw, [[foe, move, target], ...], in the longest form
+	## that fits the help bar.
+	var forms := [
+		func(x: Array) -> String: return "%s: %s%s" % [x[0], x[1], (" > " + x[2]) if x[2] != "" else ""],
+		func(x: Array) -> String: return "%s%s" % [x[1], (" > " + x[2]) if x[2] != "" else ""],
+		func(x: Array) -> String: return str(x[1]),
+	]
+	for f: Callable in forms:
+		var t := " | ".join(seen.map(f))
+		if help_fits(t):
+			return t
+	return "You see what every foe will do."
+
+
+static func help_samples() -> Array:
+	## Every line the battle can put on the help bar, with templates filled
+	## by the longest names, for the measuring test (CT_TEST=help).
+	var foes := []
+	for kind in ["jackal", "guard", "hunter", "hunter_captain", "mara", "fen", "factor"]:
+		foes.append(BattleDefs.enemy(kind))
+	var longest := func(names: Array) -> String:
+		var best := ""
+		for n in names:
+			if Art.text_width(str(n)) > Art.text_width(best):
+				best = str(n)
+		return best
+	var foe_names := foes.map(func(d: Dictionary) -> String: return str(d.name))
+	var crew := []
+	for id in ["rook", "mara", "fen", "bracken", "wick"]:
+		crew.append(str(BattleDefs.member(id).get("name", id)))
+	var foe: String = longest.call(foe_names)
+	var ally: String = longest.call(crew)
+	var anyone: String = longest.call(foe_names + crew)
+	var moves := []
+	var out := []
+	for d: Dictionary in foes:
+		for mv: Dictionary in d.get("moves", []):
+			moves.append(str(mv.name))
+			if mv.has("text"):
+				out.append("%s %s" % [d.name, mv.get("help", mv.text)])
+		out.append(str(d.get("ko_text", "%s drops to one knee." % d.name)))
+	var move: String = longest.call(moves)
+	for k in COMMAND_HELP:
+		out.append(COMMAND_HELP[k])
+	for id in BattleDefs.SKILLS:
+		var sk: Dictionary = BattleDefs.SKILLS[id]
+		out.append(sub_help(sk, "sword" if id in BattleDefs.SWORD_ARTS else "skills"))
+	out.append(sub_help(BattleDefs.FOREKNOW, "sword"))
+	var item_names := []
+	for id in Data.SUPPLIES:
+		out.append(sub_help(Data.SUPPLIES[id], "items"))
+		item_names.append(str(Data.SUPPLIES[id].name))
+	for id in Data.ITEMS:
+		item_names.append(str(Data.ITEMS[id].name))
+	out.append_array(["Lift something from an enemy's pockets.", "Say something. Maybe the right thing.", "Try to get the crew out of here.",
+		"He's listening. He always listens.", "Words, instead of knives."])
+	out.append_array(["%s is dazed and can't act!" % anyone, "%s's turn." % anyone, "%s braces." % anyone,
+		"%s steps in front of %s!" % [ally, ally], "%s bolts!" % foe, "%s goes down." % foe, "%s is down!" % ally,
+		"Rook lifts %s!" % longest.call(item_names), "%s catches his wrist!" % foe, "%s ducks behind cover." % anyone,
+		"%s  %d/%d  > %s" % [foe, 999, 999, move], "%s ...or is it? (an ally)" % ally,
+		"Iron spikes litter the ground.", "The crew vanishes into the smoke.", "They cut you off!", "Nothing worth taking.",
+		"There's nothing left to say.", "The blade falls silent. SWORD is sealed."])
+	out.append(foresight_line([[foe, move, ally], [foe, move, ally], [foe, move, ally]]))
+	return out
+
+
 ## The bottom edge of the one-line help box; popups stay below it.
 const HELP_BOTTOM := 37.0
 
@@ -1392,7 +1486,7 @@ func apply_status(u: BattleUnit, s: String, turns: int = 2) -> void:
 
 
 func msg(text: String, hold: float = 0.6) -> void:
-	help_l.text = text
+	_help(text)
 	if hold > 0.0:
 		await wait(hold)
 
@@ -1416,7 +1510,7 @@ func banner(text: String, hold: float = 0.6, box: String = "gold_box") -> void:
 	tw.tween_interval(maxf(0.2, hold))
 	tw.tween_property(b, "modulate:a", 0.0, 0.2)
 	tw.tween_callback(b.queue_free)
-	help_l.text = text
+	_help(text)
 	await wait(0.2)
 
 
@@ -1760,12 +1854,12 @@ func foreknowledge(u: BattleUnit) -> void:
 		fx.ring(e.center(), 4, 18, 0.4, Pal.OMEN, 1.0, 1.0)
 	await set_tint(Pal.OMEN, 0.0, 0.4)
 	_build_timeline(order, order.find(u))
-	var lines := []
+	var seen := []
 	for e: BattleUnit in living(enemies):
 		if not e.intent.is_empty():
 			var tg: BattleUnit = e.intent.get("tgt", null)
-			lines.append("%s: %s%s" % [e.uname, e.intent.get("name", "?"), (" > " + tg.uname) if tg != null and is_instance_valid(tg) else ""])
-	await msg(" | ".join(lines), 1.2)
+			seen.append([e.uname, str(e.intent.get("name", "?")), tg.uname if tg != null and is_instance_valid(tg) else ""])
+	await msg(foresight_line(seen), 1.2)
 
 
 func _struck_ally(a: BattleUnit) -> void:
@@ -2003,7 +2097,7 @@ func _enemy_act(e: BattleUnit) -> Dictionary:
 		return {}
 	await banner(mv.get("name", "Attack"), 0.45, "red_box")
 	if mv.has("text"):
-		await msg("%s %s" % [e.uname, mv.text], 0.6)
+		await msg("%s %s" % [e.uname, mv.get("help", mv.text)], 0.6)
 	match mv.get("kind", "hit"):
 		"buff":
 			e.set_pose("cast" if e.spec.get("kind", "human") == "human" else "ready", 0.6)

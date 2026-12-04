@@ -643,16 +643,24 @@ func enter(who: String, from: Vector2i, path: Array, d: int = -1, extra: Diction
 	## they come from) and walks them along path (tiles or world points).
 	## Await it to wait for them to arrive; call it without await to let them
 	## walk in while the scene goes on (then use a(id)).
+	## extra.gap (a world point): an opening that isn't a door tile (a slit in
+	## a wagon's canvas, a hole in a wall): they fade in standing in it, like a
+	## doorway, then walk on.
 	if w == null or not is_instance_valid(w):
 		return null
 	var n := {"who": who, "tile": from, "dir": 0}
 	n.merge(extra, true)
+	n.erase("gap")
 	var act := w.add_npc(n)
 	var pts := []
 	for t in path:
 		pts.append(w.tile_center(t) if t is Vector2i else t)
 	var door := w.door_at(from)
-	if door.has_area():
+	if extra.get("gap") is Vector2:
+		act.position = extra.gap
+		act.modulate.a = 0.0
+		await act.fade(1.0, DOOR_FADE)
+	elif door.has_area():
 		# appear inside the dark opening, facing out, then step down off the sill
 		var x := door.get_center().x
 		act.position = Vector2(x, door.end.y - 1.0)

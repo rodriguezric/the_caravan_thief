@@ -891,13 +891,19 @@ func _access_test() -> void:
 	var dir_box := {"d": "down"}
 	var walk_d := func() -> float:
 		var p0: Vector2 = main.world.player.position
+		# short enough that a run stays clear of walls in the open direction
 		_send(dir_box.d, true)
-		await wait(0.5)
+		await wait(0.3)
 		_send(dir_box.d, false)
 		await wait(0.2)
 		var dd: float = main.world.player.position.distance_to(p0)
 		main.world.player.position = p0
 		return dd
+	# the field must be free to walk (nothing holding it, no text up)
+	for i in 30:
+		if not main.world.busy and not main.dialog.visible:
+			break
+		await wait(0.1)
 	# the most open way from here
 	var best := 0.0
 	for dn in ["down", "up", "left", "right"]:
@@ -913,7 +919,9 @@ func _access_test() -> void:
 	await _press_action("run")
 	var d_walk2: float = await walk_d.call()
 	print("[auto] access toggle run walk/run/walk: %.1f %.1f %.1f" % [d_walk, d_run, d_walk2])
-	if d_run < d_walk * 1.3 or d_walk2 > d_walk * 1.15:
+	if d_walk < 8.0:
+		fail.call("Rook couldn't walk (%.1f px; locks %s, dialog %s)" % [d_walk, main.world.locks.keys(), main.dialog.visible])
+	elif d_run < d_walk * 1.3 or d_walk2 > d_walk * 1.15:
 		fail.call("toggle run distances %.1f %.1f %.1f" % [d_walk, d_run, d_walk2])
 	Game.settings.run_toggle = false
 	# auto-advance: an unpressed page moves on by itself

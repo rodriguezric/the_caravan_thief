@@ -540,7 +540,7 @@ func load_settings() -> void:
 	var d = _read_json(_path(SETTINGS_PATH))
 	if d is Dictionary:
 		for k in settings:
-			if d.has(k) and typeof(d[k]) in [TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_STRING]:
+			if d.has(k) and typeof(d[k]) in [TYPE_FLOAT, TYPE_INT, TYPE_BOOL, TYPE_STRING, TYPE_DICTIONARY]:
 				settings[k] = d[k]
 	for k in ["master", "music", "sfx", "voice"]:
 		settings[k] = clampf(float(settings[k]), 0.0, 1.0)
@@ -558,6 +558,7 @@ func defaults() -> Dictionary:
 	## (Display.DEFAULTS), so one per-machine file holds them all.
 	var s: Dictionary = DEFAULT_SETTINGS.duplicate()
 	s.merge(Display.DEFAULTS)
+	s.bindings = {}
 	return s
 
 
@@ -565,8 +566,11 @@ func reset_settings() -> void:
 	## Back to the defaults, except fullscreen, which follows the real window
 	## (the reset doesn't throw the player out of fullscreen).
 	var fs: bool = settings.get("fullscreen", false)
+	var keys = settings.get("bindings", {})
 	settings = defaults()
 	settings.fullscreen = fs
+	# key bindings have their own reset on the Controls page
+	settings.bindings = keys
 	save_settings()
 	apply_settings()
 	if Display.available():

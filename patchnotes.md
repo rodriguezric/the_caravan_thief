@@ -1,5 +1,26 @@
 # Patch Notes
 
+## 2026-12-04 09:26 EST — `feature_key_rebinding` (v0.13.0)
+
+Keys and gamepad buttons can be rebound in Settings > Controls.
+
+- The Controls page lists each action (OK, Back, Run, the four directions)
+  with its key and its gamepad button. Pick one and press the new key or
+  button. The alternates (WASD, Enter and Space, the stick) stay as they
+  are. A key already used by another action swaps places with your old one,
+  so nothing is ever unbound or doubled up. F11 and Alt combinations (used
+  for fullscreen) are refused, and the capture gives up after 5 seconds.
+  "Reset controls to defaults" puts them all back. Bindings are saved per
+  machine and every on-screen prompt shows the new key or button at once.
+- New `scripts/controls.gd` (`Controls`: table, apply, rebind, reset);
+  `main.gd` builds the input map through it; `settings_screen.gd` Controls
+  page (`bind` rows, `_capture`, `bind_text`); `input_prompts.gd`
+  `raw_press` signal (the game's screens get no `_input` of their own);
+  `game.gd` `bindings` setting (kept by "Reset settings").
+- New autotest `CT_TEST=rebind` (rebinding by real key and pad presses, the
+  swap, F11 / Alt refused, prompts following, nothing unbound or doubled,
+  reset; `CT_PHASE=2` checks a saved binding at start).
+
 ## 2026-12-04 09:23 EST — `feature_display_settings_page` (v0.12.0)
 
 Settings has pages, and desktop builds get a Display page: window mode, window size, scaling, borders, VSync, frame cap and what happens in the background.

@@ -17,6 +17,10 @@ extends Node
 ## re-centred) when the scheme changes.
 
 signal changed(scheme: String)
+## Every key or pad-button press, before the game sees it (the game's
+## screens live in the shell's SubViewport and get no _input of their own):
+## the Controls page listens to it while waiting for a new binding.
+signal raw_press(event: InputEvent)
 
 ## "keys", "touch" or "pad".
 var scheme := "keys"
@@ -38,6 +42,8 @@ func _ready() -> void:
 
 
 func _input(e: InputEvent) -> void:
+	if (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventJoypadButton and e.pressed):
+		raw_press.emit(e)
 	if e is InputEventScreenTouch and e.pressed:
 		_set_scheme("touch")
 	elif e is InputEventKey and e.pressed and not e.echo:

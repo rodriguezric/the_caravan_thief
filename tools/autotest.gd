@@ -28,6 +28,10 @@ extends Node
 ##                    scrolling in Settings/Achievements, a tap-the-screen minigame
 ##   fullscreen       F11, Alt+Enter (over an open choice), the Settings row and
 ##                    the title corner button; window vs. setting vs. file
+##   rebind           Settings > Controls: rebind a key and a pad button by real
+##                    presses, a conflict swapping, F11 / Alt refused, the
+##                    prompts following, reset; CT_PHASE=2 checks a saved
+##                    binding comes back at start
 ##   display          Settings > Display: every row by real Left/Right/OK, its
 ##                    effect on the window, the frame and the settings file;
 ##                    run again with CT_PHASE=2 to check they come back at
@@ -593,6 +597,9 @@ func _run(scenario: String) -> void:
 		"display":
 			await _display_test()
 			get_tree().quit()
+		"rebind":
+			await _rebind_test()
+			get_tree().quit()
 		"help":
 			# every line the battle help bar can show, measured against its width
 			Game.new_run()
@@ -805,6 +812,122 @@ func _press_action(a: String) -> void:
 	await wait(0.06)
 	_send(a, false)
 	await wait(0.25)
+
+
+func _raw_key(code: Key, alt: bool = false) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.alt_pressed = alt
+	e.pressed = true
+	Input.parse_input_event(e)
+	await wait(0.05)
+	e = e.duplicate()
+	e.pressed = false
+	Input.parse_input_event(e)
+	await wait(0.1)
+
+
+func _bindings_sound(fails: Array, when: String) -> void:
+	## No action unbound, no key or button on two actions.
+	var t := Controls.table()
+	for kind in ["keys", "pads"]:
+		var seen := {}
+		for a in Controls.ACTIONS:
+			if (t[a][kind] as Array).is_empty():
+				fails.append("%s: %s has no %s" % [when, a, kind])
+			for c in t[a][kind]:
+				if seen.has(c):
+					fails.append("%s: %s %d on both %s and %s" % [when, kind, c, seen[c], a])
+				seen[c] = a
+
+
+func _rebind_test() -> void:
+	var fails := []
+	main.fade_rect.color.a = 0.0
+	if Build.dev_env("CT_PHASE") == "2":
+		await wait(0.5)
+		var first: InputEvent = InputMap.action_get_events("accept")[0]
+		if not (first is InputEventKey and first.physical_keycode == KEY_C):
+			fails.append("accept's first binding at start: %s" % first)
+		print("[auto] rebind restart %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
+		return
+	Prompts.set_scheme_for_test("keys")
+	var scr := SettingsScreen.new("controls")
+	main.cine_layer.add_child(scr)
+	var runner := func() -> void:
+		await scr.run()
+	runner.call()
+	await wait(0.3)
+	var row := func(key: String) -> int:
+		return scr.rows.find_custom(func(r: Dictionary) -> bool: return r.get("key", "") == key)
+	await shot("rebind_page")
+	# accept -> C, by OK then a real key press
+	scr.sel = row.call("accept")
+	await _press_action("accept")
+	if scr.capturing != "accept":
+		fails.append("OK on the accept row didn't start capturing")
+	await shot("rebind_capturing")
+	await _raw_key(KEY_C)
+	await wait(0.3)
+	if int(Controls.table().accept.keys[0]) != KEY_C:
+		fails.append("accept's key is %s, not C" % Controls.table().accept.keys[0])
+	if Prompts.text("{accept}") != Glyphs.char_for("key_C"):
+		fails.append("the accept prompt didn't follow the rebind")
+	_bindings_sound(fails, "after accept=C")
+	# cancel -> C: a swap, accept gets cancel's old X
+	scr.sel = row.call("cancel")
+	await _raw_key(KEY_C)   # C is OK now
+	await wait(0.2)
+	if scr.capturing != "cancel":
+		fails.append("the new OK key didn't start capturing")
+	await _raw_key(KEY_C)
+	await wait(0.3)
+	var t := Controls.table()
+	if int(t.cancel.keys[0]) != KEY_C or int(t.accept.keys[0]) != KEY_X:
+		fails.append("swap: cancel %s, accept %s" % [t.cancel.keys[0], t.accept.keys[0]])
+	_bindings_sound(fails, "after the swap")
+	# run: F11 and Alt+R are refused, then a pad button
+	scr.sel = row.call("run")
+	await _raw_key(KEY_X)   # X is OK now
+	await wait(0.2)
+	await _raw_key(KEY_F11)
+	await _raw_key(KEY_R, true)
+	if scr.capturing != "run":
+		fails.append("F11 or Alt+R ended the capture")
+	if int(Controls.table().run.keys[0]) != KEY_SHIFT:
+		fails.append("F11/Alt+R were bound to run")
+	_pad(JOY_BUTTON_Y, true)
+	await wait(0.05)
+	_pad(JOY_BUTTON_Y, false)
+	await wait(0.4)
+	if int(Controls.table().run.pads[0]) != JOY_BUTTON_Y:
+		fails.append("run's pad button is %s, not Y" % Controls.table().run.pads[0])
+	Prompts.set_scheme_for_test("pad", "xbox")
+	if Prompts.text("{run}") != Glyphs.char_for("pad_Y"):
+		fails.append("the run prompt on a pad didn't follow the rebind")
+	await shot("rebind_pad")
+	Prompts.set_scheme_for_test("keys")
+	_bindings_sound(fails, "after run=Y")
+	var f = Game._read_json(Game._path(Game.SETTINGS_PATH))
+	if not (f is Dictionary and f.get("bindings") is Dictionary and int(f.bindings.accept.keys[0]) == KEY_X):
+		fails.append("bindings not in the settings file")
+	# leave Controls with accept on C for the restart check
+	scr.sel = row.call("accept")
+	await _raw_key(KEY_X)
+	await wait(0.2)
+	await _raw_key(KEY_C)
+	await wait(0.3)
+	await shot("rebind_after")
+	# reset to defaults, then put C back for phase 2
+	scr.sel = row.call("reset_controls")
+	await _raw_key(KEY_C)
+	await wait(0.3)
+	if not Controls.is_default():
+		fails.append("Reset didn't restore the defaults")
+	Controls.rebind("accept", "keys", KEY_C)
+	await _raw_key(KEY_X)  # back
+	print("[auto] rebind %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
 
 
 func _display_test() -> void:

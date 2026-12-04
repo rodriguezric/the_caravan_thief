@@ -811,15 +811,30 @@ func choose_target(units: Array) -> BattleUnit:
 	return chosen
 
 
+static func tap_rect(u: BattleUnit) -> Rect2:
+	## A fighter's touch box: centred on the body, about 12 px x k each side
+	## of the feet, from the top of the head down to the feet.
+	var top := u.head().y - 4.0 * u.k
+	return Rect2(u.position.x - 12.0 * u.k, top, 24.0 * u.k, u.position.y - top)
+
+
 func tap(p: Vector2) -> bool:
-	## Touch, while choosing a target: which fighter was tapped?
+	## Touch, while choosing a target: which fighter was tapped? Where boxes
+	## overlap, the one whose body centre is nearest the finger.
+	var best := -1
+	var bd := INF
 	for i in _tap_units.size():
 		var u: BattleUnit = _tap_units[i]
-		var r := Rect2(u.position + Vector2(-16 * u.k / 2.0, -32 * u.k), Vector2(32 * u.k / 2.0 * 2.0, 32 * u.k))
-		if r.has_point(p):
-			_tap_pick = i
-			return true
-	return false
+		if not tap_rect(u).has_point(p):
+			continue
+		var d := p.distance_squared_to(u.center())
+		if d < bd:
+			bd = d
+			best = i
+	if best < 0:
+		return false
+	_tap_pick = best
+	return true
 
 
 # ---------------------------------------------------------------- execute --

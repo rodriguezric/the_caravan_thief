@@ -1,5 +1,21 @@
 # Patch Notes
 
+## 2026-12-03 19:16 EST — `bugfix_endings_screen_touch_closable` (v0.11.14)
+
+The Endings screen can be paged, scrolled and closed by touch.
+
+- On a phone the Endings screen showed no B button and ignored taps, so it
+  couldn't be closed. It now shows B while open, its page tabs (Endings,
+  Last Route, Legacy) turn by tap, and a finger drag scrolls the list.
+- New `CT_TEST=touch_screens` autotest: opens Endings, Achievements, Records,
+  Settings, Items, Skills and the Load list, checks each is tappable with B
+  showing, closes it with a real finger on B, then reopens it and closes it
+  with a real cancel press. 7 screens, 0 problems.
+- `scripts/screens/endings_screen.gd`: `tap()`, `scroll_by()`, joins
+  `tap_targets` in `run()` and leaves on close.
+  `scripts/screens/title_screen.gd`: `pick_slot()` works without the title
+  menu built. `tools/autotest.gd`: `_touch_screens_test()`.
+
 ## 2026-12-03 19:14 EST — `bugfix_foes_leave_no_trace` (v0.11.13)
 
 A foe that's out of the fight leaves no trace on the field.

@@ -93,6 +93,7 @@ func _fill() -> void:
 				_line("Closest bond: " + str(l.get("bond", "")), Pal.CREAM, 10)
 				_line("The blade: %s. Marked: %s." % [l.get("sword", ""), l.get("mark", "unmarked")], Pal.OMEN.lerp(Pal.WHITE, 0.35), 10)
 	scroll = 0
+	_drag = 0.0
 	_draw_lines()
 
 
@@ -118,12 +119,43 @@ func _draw_lines() -> void:
 		body.add_child(l)
 
 
+func tap(p: Vector2) -> bool:
+	## Touch: a page tab turns to that page. Any other tap is taken too, so
+	## nothing behind the screen reacts; B (shown while this is open) closes.
+	for i in tabs.size():
+		var l: Label = tabs[i]
+		if Rect2(l.position - Vector2(3, 3), Vector2(Art.text_width(l.text) + 6, 14)).has_point(p):
+			if i != page:
+				page = i
+				Sfx.play("blip")
+				_fill()
+			return true
+	return true
+
+
+var _drag := 0.0
+
+
+func scroll_by(dy: float) -> void:
+	## Touch drag: slide a page that's longer than the panel, a line per 10 px.
+	_drag += dy
+	var want := clampi(scroll + int(_drag / 10.0), 0, maxi(0, lines.size() - 13))
+	if want != scroll:
+		_drag -= (want - scroll) * 10.0
+		scroll = want
+		_draw_lines()
+	elif absf(_drag) >= 10.0:
+		_drag = 0.0
+
+
 func run() -> void:
+	add_to_group("tap_targets")
 	await get_tree().process_frame
 	while true:
 		await get_tree().process_frame
 		if Input.is_action_just_pressed("cancel"):
 			Sfx.play("cancel")
+			remove_from_group("tap_targets")
 			return
 		var old := page
 		if Input.is_action_just_pressed("right"):

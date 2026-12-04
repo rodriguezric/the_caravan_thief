@@ -1,5 +1,35 @@
 #!/bin/bash
-# Build the web export into exports/ (upload it wherever you host builds).
+# Build the web version with the "web" export preset, upload it to the
+# server and print its URL.
+#   ./export_web               build and upload
+#   ./export_web --no-upload   only build (into exports/web/)
+# Needs Godot's Web export templates (Editor > Manage Export Templates).
+set -euo pipefail
 cd "$(dirname "$0")"
-mkdir -p exports
-godot --headless --export-release "web" exports/index.html
+GAME="01_the_caravan_thief"
+HOST="rohins@rohins.com"
+DIR="/home/rohins/web/sites/rodriguezric.com/$GAME"
+URL="https://rodriguezric.com/$GAME/"
+OUT=exports/web
+
+if [ ! -f export_presets.cfg ] || ! grep -q '^platform="Web"' export_presets.cfg; then
+	echo "No Web preset in export_presets.cfg: add one in Project > Export." >&2
+	exit 1
+fi
+mkdir -p "$OUT"
+rm -f "$OUT"/index*
+godot --headless --path . --export-release "web" "$OUT/index.html"
+
+# Godot doesn't always exit non-zero on a failed export, so check the files
+if [ ! -s "$OUT/index.pck" ] || [ ! -s "$OUT/index.wasm" ]; then
+	echo "Export failed: $OUT/index.pck / index.wasm missing." >&2
+	exit 1
+fi
+echo "Built $OUT ($(du -sh "$OUT" | cut -f1))"
+
+if [ "${1:-}" = "--no-upload" ]; then
+	exit 0
+fi
+ssh "$HOST" "mkdir -p $DIR"
+scp "$OUT"/index* "$HOST:$DIR/"
+echo "Uploaded: $URL"

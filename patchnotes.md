@@ -1,5 +1,17 @@
 # Patch Notes
 
+## 2026-12-03 20:43 EST — `bugfix_export_web_upload` (v0.11.18)
+
+`./export_web` now builds the web version and uploads it, printing its URL.
+
+- The old script only built into `exports/`. It's now the house export-web
+  script: it checks for a "web" export preset, builds into `exports/web/`,
+  checks the build is complete, makes the game's folder on the server and
+  uploads it, then prints https://rodriguezric.com/01_the_caravan_thief/.
+  `./export_web --no-upload` only builds.
+- `export_web` (from the export-web skill template), `README.md` Running
+  section.
+
 ## 2026-12-03 20:42 EST — `bugfix_emote_replace_on_pose_change` (v0.11.17)
 
 Emote bubbles stay on the head when someone moves, kneels or hops.

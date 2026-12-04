@@ -28,6 +28,8 @@ extends Node
 ##                    scrolling in Settings/Achievements, a tap-the-screen minigame
 ##   fullscreen       F11, Alt+Enter (over an open choice), the Settings row and
 ##                    the title corner button; window vs. setting vs. file
+##   notebattle       a stat note up as a battle opens moves below the
+##                    battle's turn order and help line (y 40), and back
 ##   resume           (with CT_AUTOPLAY=1) saves resume on the spot: in each
 ##                    free-walking phase, walk off the entry tile, save (P1
 ##                    through the real pause menu), quit to title, load, and
@@ -617,6 +619,9 @@ func _run(scenario: String) -> void:
 		"resume":
 			await _resume_test()
 			get_tree().quit()
+		"notebattle":
+			await _note_battle_test()
+			get_tree().quit()
 		"help":
 			# every line the battle help bar can show, measured against its width
 			Game.new_run()
@@ -986,6 +991,44 @@ func _access_test() -> void:
 	await shot("access_page")
 	scr.queue_free()
 	print("[auto] access %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
+
+
+func _note_battle_test() -> void:
+	var fails := []
+	Game.new_run()
+	Game.run.scene = "S9"
+	var act: Node = main.story.acts.act3
+	main.story.part = act
+	main.load_map(act.gorge_map(), Vector2i(6, 7), 2)
+	main.fade_rect.color.a = 0.0
+	await wait(0.5)
+	Game.add("loyalty", 2)
+	await wait(0.2)
+	if main.notes.get_child_count() == 0:
+		fails.append("no note on the field")
+	var y_field: float = main.notes.position.y
+	var fight := func() -> void:
+		await main.battle(main.story.acts.act1._jackal_battle())
+	fight.call()
+	var seen := false
+	for i in 40:
+		await wait(0.05)
+		if main.story.current_battle() != null and main.fade_rect.color.a < 0.05 and main.notes.get_child_count() > 0:
+			seen = true
+			# past the battle's wipe, while the note is still up
+			await wait(0.6)
+			seen = main.notes.get_child_count() > 0
+			break
+	await shot("notebattle")
+	var y_battle: float = main.notes.position.y
+	print("[auto] notebattle: note y field %.0f, in battle %.0f (note still up: %s)" % [y_field, y_battle, seen])
+	if y_field != 22.0:
+		fails.append("field y %.0f" % y_field)
+	if not seen:
+		fails.append("the note was gone before the battle showed (test timing)")
+	elif y_battle < 39.0:
+		fails.append("in battle the note sits at y %.0f, over the help line" % y_battle)
+	print("[auto] notebattle %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
 
 
 func _await_phase(ph: String, secs: float = 90.0) -> bool:

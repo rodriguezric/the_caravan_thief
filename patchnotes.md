@@ -1,5 +1,18 @@
 # Patch Notes
 
+## 2026-12-04 10:15 EST — `bugfix_stat_note_over_battle_header` (v0.15.2)
+
+A stat note still on screen as a battle opens no longer covers the battle's help line.
+
+- Notes like 'LOYALTY ++' from a choice just before a fight (the Gorge
+  Bridge ambush) used to stay at the top of the screen over the battle's
+  turn order and help bar; they now slide down below them when the battle
+  opens, and back up after.
+- `main.gd`: `_notes_y()`; `_place_notes()` moves the stack's y as well as
+  its x every frame (before, y was set only when a note was added).
+- New autotest `CT_TEST=notebattle` (fails on the old code: y 22 in
+  battle).
+
 ## 2026-12-04 10:14 EST — `bugfix_s3_fen_pops_into_wagon` (v0.15.1)
 
 In the wagon (S3, "Get Fen"), Fen and the hunter now climb in through the slit canvas instead of popping into view.

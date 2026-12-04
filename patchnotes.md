@@ -1,5 +1,18 @@
 # Patch Notes
 
+## 2026-12-03 20:40 EST — `bugfix_choice_option_overflow_warning` (v0.11.15)
+
+Choice options are now checked to fit on one line.
+
+- Every choice option must fit one line of the choice box. `ask()` now warns
+  "Choice overflows" in the log for any option that's too wide, and a new
+  `CT_TEST=choices` measures every option list in the scripts (inline arrays,
+  arrays in variables plus what's appended to them, {"text": ...} entries,
+  item names) with the real font: 83 options, 0 overflow. Both full routes
+  log no overflows. (No option needed shortening.)
+- `scripts/dialog.gd`: `CHOICE_W`, `choice_fits()`, warning in `ask()`.
+  `tools/autotest.gd`: `_choices_test()`, `_option_strings()`.
+
 ## 2026-12-03 19:16 EST — `bugfix_endings_screen_touch_closable` (v0.11.14)
 
 The Endings screen can be paged, scrolled and closed by touch.

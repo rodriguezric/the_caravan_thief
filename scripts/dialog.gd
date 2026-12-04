@@ -339,6 +339,14 @@ func _set_actor_talking(on: bool) -> void:
 			speaker_actor.talk_t = 0.0
 
 
+## The widest a choice option may be: one line of the choice box.
+const CHOICE_W := 280
+
+
+static func choice_fits(text: String) -> bool:
+	return Art.text_width(text) <= CHOICE_W
+
+
 func ask(question: String, options: Array, speaker: String = "", opts: Dictionary = {}) -> int:
 	# _prepare also cancels the previous line's pending close
 	_prepare(speaker, opts)
@@ -359,8 +367,11 @@ func ask(question: String, options: Array, speaker: String = "", opts: Dictionar
 			arrow.visible = false
 	var w := 0
 	for o in options:
-		w = maxi(w, Art.text_width(o if o is String else o.text))
-	w = mini(w, 280)
+		var ot: String = o if o is String else o.text
+		w = maxi(w, Art.text_width(ot))
+		if not choice_fits(ot):
+			push_warning("Choice overflows (%d > %d px): %s" % [int(Art.text_width(ot)), CHOICE_W, ot])
+	w = mini(w, CHOICE_W)
 	var h := options.size() * 10 + 7
 	var m := Menu.make(self, options, Vector2(maxf(6.0, 312 - w - 22), (112 if name_box.visible else 124) - h), Vector2(w + 20, h))
 	m.cancellable = false

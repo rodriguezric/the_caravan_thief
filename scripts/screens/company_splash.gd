@@ -63,7 +63,7 @@ func _draw_fx() -> void:
 func run() -> void:
 	## Plays the card; returns once it has faded out (or been skipped).
 	Sfx.play("hum", 1.0, -6.0)
-	var reduced := Game.reduced_motion()
+	var reduced := Access.reduced_motion()
 	for i in letters.size():
 		var tw := create_tween()
 		tw.tween_interval(0.0 if reduced else 0.3 + STAGGER * i)

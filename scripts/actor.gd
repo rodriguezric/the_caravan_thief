@@ -95,7 +95,7 @@ func set_mood(m: String) -> void:
 	mood = m
 	refresh()
 	# a mood change gets a tiny squash, so it reads at field size
-	if not Game.reduced_motion():
+	if not Access.reduced_motion():
 		sprite.scale = Vector2(1.12, 0.9)
 		create_tween().tween_property(sprite, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK)
 
@@ -248,7 +248,7 @@ func hop(height: float = 4.0, t: float = 0.22) -> void:
 
 func land() -> void:
 	## Squash on landing, then spring back.
-	if Game.reduced_motion():
+	if Access.reduced_motion():
 		return
 	sprite.scale = Vector2(1.18, 0.84)
 	create_tween().tween_property(sprite, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -330,7 +330,7 @@ func look_around(times: int = 1) -> void:
 
 
 func tremble(t: float = 0.6) -> void:
-	if Game.reduced_motion():
+	if Access.reduced_motion():
 		return
 	var tw := create_tween()
 	var n := int(t / 0.05)
@@ -364,7 +364,7 @@ func gesture(p: String, hold: float = 1.0, back_to: String = "walk") -> void:
 	_gesture_id += 1
 	var my := _gesture_id
 	set_pose(p)
-	if not Game.reduced_motion():
+	if not Access.reduced_motion():
 		sprite.scale = Vector2(0.92, 1.1)
 		create_tween().tween_property(sprite, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK)
 	if hold <= 0.0:
@@ -442,7 +442,7 @@ func _find_head_top() -> Vector2:
 
 
 func shake(t: float = 0.3, amp: float = 1.0) -> void:
-	if Game.reduced_motion():
+	if Access.reduced_motion():
 		return
 	var tw := create_tween()
 	var n := int(t / 0.04)

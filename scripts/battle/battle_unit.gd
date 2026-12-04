@@ -231,7 +231,7 @@ func afterimage(c: Color = Pal.SKY, life: float = 0.28) -> void:
 
 
 func squash(x: float, y: float, t_: float = 0.16) -> void:
-	if Game.reduced_motion():
+	if Access.reduced_motion():
 		return
 	body.scale = Vector2(k * x, k * y)
 	ghost.scale = body.scale

@@ -241,7 +241,7 @@ func _covered() -> bool:
 func _process(delta: float) -> void:
 	t += delta
 	var want := max_lift if Game.main.dialog.visible and not letterbox_on() else 0.0
-	lift = want if Game.reduced_motion() else move_toward(lift, want, delta * 110.0)
+	lift = want if Access.reduced_motion() else move_toward(lift, want, delta * 110.0)
 	view.position.y = -round(lift)
 	if anim_bg != "":
 		bg.texture = Art.cine(anim_bg, int(t * anim_fps) % anim_frames)

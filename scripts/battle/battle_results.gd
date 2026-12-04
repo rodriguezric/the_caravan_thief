@@ -139,7 +139,7 @@ func run() -> void:
 		var target: int = r[2]
 		l.modulate.a = 1.0
 		v.modulate.a = 1.0
-		if skip or Game.reduced_motion():
+		if skip or Access.reduced_motion():
 			v.text = str(target)
 			continue
 		var e := 0.0

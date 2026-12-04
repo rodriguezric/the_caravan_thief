@@ -120,7 +120,7 @@ func _open_box(kind: String) -> void:
 	visible = true
 	if _box_tween:
 		_box_tween.kill()
-	box.position.y = 186 if not Game.reduced_motion() else 128
+	box.position.y = 186 if not Access.reduced_motion() else 128
 	_box_tween = create_tween()
 	_box_tween.tween_property(box, "position:y", 128.0, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -187,7 +187,7 @@ func _set_portrait(opts: Dictionary) -> void:
 	if not changed:
 		pframe.position = Vector2(x, 40)
 		pframe.modulate.a = 1.0
-	if changed and Game.reduced_motion():
+	if changed and Access.reduced_motion():
 		pframe.position = Vector2(x, 40)
 		pframe.modulate.a = 1.0
 	elif changed and swap:
@@ -278,8 +278,12 @@ func say(lines: Array, speaker: String = "", opts: Dictionary = {}) -> void:
 			continue
 		arrow.visible = true
 		_armed = Engine.get_process_frames()
-		while not (_pressed("accept") or _pressed("cancel") or skip_all):
+		# auto-advance (Access): the page moves on after a reading pause,
+		# or sooner with a press
+		var left := Access.reading_pause(str(pages[i])) if Access.auto_advance() else INF
+		while not (_pressed("accept") or _pressed("cancel") or skip_all) and left > 0.0:
 			await get_tree().process_frame
+			left -= get_process_delta_time()
 		Sfx.play("blip", 1.3, -10.0)
 		arrow.visible = false
 	if not opts.get("keep", false):

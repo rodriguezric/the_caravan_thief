@@ -17,8 +17,8 @@ const OLD_SAVE_PATH := "user://caravan_save.json"
 const SLOTS := 3
 const ACH_PATH := "user://caravan_achievements.json"
 const SETTINGS_PATH := "user://caravan_settings.json"
-const DEFAULT_SETTINGS := {"master": 0.8, "music": 0.7, "sfx": 0.8, "voice": 0.7, "reduced_motion": false, "text_speed": 1,
-	"battle_speed": 0, "shake": true, "fullscreen": false}
+const DEFAULT_SETTINGS := {"master": 0.8, "music": 0.7, "sfx": 0.8, "voice": 0.7, "text_speed": 1,
+	"battle_speed": 0, "fullscreen": false}
 
 ## Thematic variables and relationships, with their ranges.
 const VARS := {"finesse": [0, 10], "suspicion": [0, 10], "loyalty": [0, 10], "mara": [-5, 6], "fen": [-5, 6],
@@ -507,7 +507,7 @@ func has_achievement(id: String) -> bool:
 
 
 func unlock_achievement(id: String) -> void:
-	if achieved.has(id):
+	if achieved.has(id) or Access.blocks_achievement(id):
 		return
 	achieved[id] = int(Time.get_unix_time_from_system())
 	save_achievements()
@@ -551,6 +551,7 @@ func load_settings() -> void:
 		settings.fullscreen = Fullscreen.default_on()
 	settings.fullscreen = bool(settings.fullscreen)
 	Display.clean_settings(settings)
+	Access.clean_settings(settings)
 
 
 func defaults() -> Dictionary:
@@ -558,6 +559,7 @@ func defaults() -> Dictionary:
 	## (Display.DEFAULTS), so one per-machine file holds them all.
 	var s: Dictionary = DEFAULT_SETTINGS.duplicate()
 	s.merge(Display.DEFAULTS)
+	s.merge(Access.DEFAULTS)
 	s.bindings = {}
 	return s
 
@@ -614,14 +616,6 @@ func next_choice() -> int:
 		Engine.set_meta("ct_choices", q)
 	var q: Array = Engine.get_meta("ct_choices")
 	return q.pop_front() if not q.is_empty() else 0
-
-
-func reduced_motion() -> bool:
-	return settings.get("reduced_motion", false)
-
-
-func shake_on() -> bool:
-	return settings.get("shake", true) and not reduced_motion()
 
 
 func text_cps() -> float:

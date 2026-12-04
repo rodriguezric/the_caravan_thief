@@ -109,7 +109,7 @@ func auto_result(win: bool) -> Dictionary:
 
 
 func _draw_game(d: Node2D) -> void:
-	var sh := Vector2(randf_range(-2, 2), 0) if shake_t > 0.0 and not Game.reduced_motion() else Vector2.ZERO
+	var sh := Vector2(randf_range(-2, 2), 0) if shake_t > 0.0 and not Access.reduced_motion() else Vector2.ZERO
 	var o := sh
 	# the lock body: brass housing, a cut-away showing pin chambers
 	var brass := Pal.BRASS.lerp(Pal.INK2, 0.2)
@@ -150,7 +150,7 @@ func _draw_game(d: Node2D) -> void:
 	d.draw_rect(Rect2(Vector2(LX - 30, SHEAR + 44) + o, Vector2(34, 3)), Pal.SLATE)
 	# slips left
 	for k in max_slips:
-		var c := Pal.BLOOD if k < slips else Pal.INK2
+		var c := Access.danger() if k < slips else Pal.INK2
 		d.draw_rect(Rect2(Vector2(270 + k * 12, 160), Vector2(8, 8)), Pal.INK)
 		d.draw_rect(Rect2(Vector2(271 + k * 12, 161), Vector2(6, 6)), c)
 	for i in pins:

@@ -93,7 +93,7 @@ static func progress(a: Dictionary) -> Array:
 
 static func check() -> void:
 	for a in defs():
-		if Game.has_achievement(a.id):
+		if Game.has_achievement(a.id) or Access.blocks_achievement(a.id):
 			continue
 		if _met(a):
 			Game.unlock_achievement(a.id)

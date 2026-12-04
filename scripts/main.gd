@@ -131,9 +131,9 @@ func _setup_input() -> void:
 
 func _process(delta: float) -> void:
 	_place_notes(delta)
-	if shake_t > 0.0 and Game.shake_on():
+	if shake_t > 0.0 and Access.shake_k() > 0.0:
 		shake_t -= delta
-		var a := int(ceilf(shake_amt * minf(1.0, shake_t * 4.0)))
+		var a := int(ceilf(shake_amt * Access.shake_k() * minf(1.0, shake_t * 4.0)))
 		var o := Vector2(randi_range(-a, a), randi_range(-a, a))
 		world_root.position = o
 		cine_layer.offset = o
@@ -263,7 +263,7 @@ func load_map(map_def: Dictionary, tile: Vector2i, dir: int) -> World:
 
 func wipe_in() -> void:
 	var mat := wipe.material as ShaderMaterial
-	if Game.reduced_motion():
+	if Access.reduced_motion():
 		mat.set_shader_parameter("progress", 1.0)
 		return
 	var tw := create_tween()
@@ -273,7 +273,7 @@ func wipe_in() -> void:
 
 func wipe_out() -> void:
 	var mat := wipe.material as ShaderMaterial
-	if Game.reduced_motion():
+	if Access.reduced_motion():
 		mat.set_shader_parameter("progress", 0.0)
 		return
 	var tw := create_tween()
@@ -365,8 +365,9 @@ func fade_in(t: float = 0.3) -> void:
 
 
 func flash(c: Color, t: float, a: float = 0.85) -> void:
-	if Game.reduced_motion():
+	if Access.reduced_motion():
 		a *= 0.4
+	a *= Access.flash_k()
 	fade_rect.color = Color(c, a)
 	var tw := create_tween()
 	tw.tween_property(fade_rect, "color:a", 0.0, t)

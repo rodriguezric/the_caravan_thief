@@ -121,7 +121,10 @@ func play() -> Dictionary:
 
 func _title_card() -> void:
 	var box := Art.make_box("gold_box")
-	var lines: Array = Art.wrap(Prompts.text(help_text, help_touch), 220)
+	var help := Prompts.text(help_text, help_touch)
+	if Access.colour_assist():
+		help = help.replace("fills red", "fills orange")
+	var lines: Array = Art.wrap(help, 220)
 	box.size = Vector2(240, 44 + lines.size() * 10)
 	box.position = Vector2(40, 90 - box.size.y / 2.0)
 	box.z_index = 50
@@ -235,8 +238,9 @@ func held(action: String) -> bool:
 
 
 func frame() -> float:
+	## One frame of game time: assist mode (Access) runs minigames at 80%.
 	await get_tree().process_frame
-	return get_process_delta_time()
+	return get_process_delta_time() * Access.pace_k()
 
 
 func tex(texture: Texture2D, pos: Vector2, d: Node2D, flip: bool = false, k: float = 1.0) -> void:

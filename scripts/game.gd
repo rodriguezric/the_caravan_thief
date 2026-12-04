@@ -48,23 +48,24 @@ var slot := 0
 
 
 func _ready() -> void:
-	testing = OS.get_environment("CT_TEST") != ""
+	testing = Build.dev_env("CT_TEST") != ""
 	load_settings()
 	load_profile()
 	load_achievements()
 	apply_settings()
+	Build.apply_window_title()
 	Fullscreen.apply_startup()
 	_migrate_old_save()
 
 
 func _path(p: String) -> String:
 	## Test runs keep their files in a scratch directory (CT_DIR).
-	var d := OS.get_environment("CT_DIR")
+	var d := Build.dev_env("CT_DIR")
 	return p if d == "" else d.path_join(p.get_file())
 
 
 func _can_write() -> bool:
-	return not testing or OS.get_environment("CT_DIR") != ""
+	return not testing or Build.dev_env("CT_DIR") != ""
 
 
 # ----------------------------------------------------------------- profile --
@@ -564,14 +565,14 @@ func buzz(ms: int) -> void:
 
 func autoplay() -> bool:
 	## Automated test runs drive the game themselves (see tools/autotest.gd).
-	return OS.get_environment("CT_AUTOPLAY") != ""
+	return Build.dev_env("CT_AUTOPLAY") != ""
 
 
 func next_choice() -> int:
 	## Scripted story choices for automated runs: CT_CHOICES="1,0,2" (default 0).
 	if not Engine.has_meta("ct_choices"):
 		var q := []
-		for c in OS.get_environment("CT_CHOICES").split(",", false):
+		for c in Build.dev_env("CT_CHOICES").split(",", false):
 			q.append(int(c))
 		Engine.set_meta("ct_choices", q)
 	var q: Array = Engine.get_meta("ct_choices")
@@ -594,7 +595,7 @@ func text_cps() -> float:
 
 func battle_speed() -> float:
 	if autoplay():
-		return float(OS.get_environment("CT_SPEED")) if OS.get_environment("CT_SPEED") != "" else 3.0
+		return float(Build.dev_env("CT_SPEED")) if Build.dev_env("CT_SPEED") != "" else 3.0
 	return [1.0, 1.6][int(settings.get("battle_speed", 0))]
 
 

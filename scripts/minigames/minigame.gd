@@ -101,10 +101,10 @@ func play() -> Dictionary:
 	running = true
 	Game.touch_running = true
 	var res: Dictionary
-	var auto := OS.get_environment("CT_AUTOPLAY")
+	var auto := Build.dev_env("CT_AUTOPLAY")
 	if auto != "":
 		# automated test runs: let the game run briefly, then resolve it
-		await get_tree().create_timer(float(OS.get_environment("CT_AUTOPLAY_T")) if OS.get_environment("CT_AUTOPLAY_T") != "" else 1.0).timeout
+		await get_tree().create_timer(float(Build.dev_env("CT_AUTOPLAY_T")) if Build.dev_env("CT_AUTOPLAY_T") != "" else 1.0).timeout
 		res = auto_result(auto == "win")
 	else:
 		res = await _game()
@@ -151,7 +151,7 @@ func _title_card() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	while not Input.is_action_just_pressed("accept"):
-		if OS.get_environment("CT_TEST") != "" and t > 0.6:
+		if Build.dev_env("CT_TEST") != "" and t > 0.6:
 			break
 		await get_tree().process_frame
 	Sfx.play("confirm")

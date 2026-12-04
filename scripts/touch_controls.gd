@@ -747,12 +747,13 @@ func _tilt() -> void:
 
 
 func _web_unlock() -> void:
-	## Web builds: go fullscreen and ask for motion permission (iOS) on the
-	## first touch, which counts as the user gesture browsers require.
+	## Web builds: the first touch counts as the user gesture browsers
+	## require, so the remembered fullscreen (on by default on phones) comes
+	## back here, and iOS is asked for motion permission.
+	Fullscreen.on_user_input()
 	if web_unlocked or not OS.has_feature("web"):
 		return
 	web_unlocked = true
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	JavaScriptBridge.eval("if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') { DeviceMotionEvent.requestPermission().catch(function(){}); }", true)
 
 

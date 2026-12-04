@@ -1,5 +1,29 @@
 # Patch Notes
 
+## 2026-12-04 08:50 EST — `bugfix_fullscreen_switch` (v0.11.19)
+
+Fullscreen is one remembered switch: F11, Alt+Enter, Settings, or the title's corner button.
+
+- Desktop had no fullscreen at all, and the web build forced it on the first
+  touch every visit. Now F11 and Alt+Enter toggle it anywhere, Settings has a
+  DISPLAY > Fullscreen row, and the title screen has a small corner button
+  for mouse players (with a "Fullscreen (F11)" hint on hover). The choice is
+  saved per machine and applied at start; on web it comes back on the first
+  key, click or tap (phones in a browser default to fullscreen, as before).
+  Leaving fullscreen another way (the OS, Esc in the browser) turns the
+  setting off too. Native phone builds don't show the switch.
+- Alt+Enter never confirms an open menu or choice (Enter is taken off
+  "accept" while Alt is held).
+- Resetting settings keeps the current fullscreen state.
+- New `scripts/fullscreen.gd` (`Fullscreen`: set_on/toggle/sync/
+  apply_startup/on_user_input/guard_alt_enter, `CornerButton`);
+  `shell.gd` `_input` (F11, Alt+Enter, mouse clicks/hover for the
+  "mouse_buttons" group) and `_process`; `game.gd` `fullscreen` setting,
+  `reset_settings()`; `settings_screen.gd` Display row; `title_screen.gd`
+  corner button; `touch_controls.gd` `_web_unlock` uses `on_user_input()`.
+- New autotest `CT_TEST=fullscreen`: every path, window vs. setting vs. file,
+  a window change made elsewhere, and Alt+Enter over an open choice.
+
 ## 2026-12-03 20:43 EST — `bugfix_export_web_upload` (v0.11.18)
 
 `./export_web` now builds the web version and uploads it, printing its URL.

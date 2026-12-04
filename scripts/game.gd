@@ -18,7 +18,7 @@ const SLOTS := 3
 const ACH_PATH := "user://caravan_achievements.json"
 const SETTINGS_PATH := "user://caravan_settings.json"
 const DEFAULT_SETTINGS := {"master": 0.8, "music": 0.7, "sfx": 0.8, "voice": 0.7, "reduced_motion": false, "text_speed": 1,
-	"battle_speed": 0, "shake": true}
+	"battle_speed": 0, "shake": true, "fullscreen": false}
 
 ## Thematic variables and relationships, with their ranges.
 const VARS := {"finesse": [0, 10], "suspicion": [0, 10], "loyalty": [0, 10], "mara": [-5, 6], "fen": [-5, 6],
@@ -53,6 +53,7 @@ func _ready() -> void:
 	load_profile()
 	load_achievements()
 	apply_settings()
+	Fullscreen.apply_startup()
 	_migrate_old_save()
 
 
@@ -172,9 +173,7 @@ func clear_progress() -> void:
 
 func clear_all() -> void:
 	clear_progress()
-	settings = DEFAULT_SETTINGS.duplicate()
-	save_settings()
-	apply_settings()
+	reset_settings()
 
 
 # --------------------------------------------------------------------- run --
@@ -527,6 +526,20 @@ func load_settings() -> void:
 		settings[k] = clampf(float(settings[k]), 0.0, 1.0)
 	settings.text_speed = clampi(int(settings.text_speed), 0, 2)
 	settings.battle_speed = clampi(int(settings.battle_speed), 0, 1)
+	# never decided on this machine: phones in a browser start fullscreen
+	if not (d is Dictionary and d.get("fullscreen") is bool):
+		settings.fullscreen = Fullscreen.default_on()
+	settings.fullscreen = bool(settings.fullscreen)
+
+
+func reset_settings() -> void:
+	## Back to the defaults, except fullscreen, which follows the real window
+	## (the reset doesn't throw the player out of fullscreen).
+	var fs: bool = settings.get("fullscreen", false)
+	settings = DEFAULT_SETTINGS.duplicate()
+	settings.fullscreen = fs
+	save_settings()
+	apply_settings()
 
 
 func save_settings() -> void:

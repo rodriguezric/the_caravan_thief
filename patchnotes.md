@@ -1,5 +1,20 @@
 # Patch Notes
 
+## 2026-12-03 19:07 EST — `bugfix_battle_target_tap_nearest_centre` (v0.11.11)
+
+Tapping a foe in battle picks that foe, even when it stands close to another.
+
+- Each fighter's touch box is now centred on its body (about 12 px x size
+  each side of the feet, from the top of the head to the feet), and where
+  two boxes overlap the fighter whose body is nearest the finger wins.
+  Before, the first fighter in the list whose box held the point won, so a
+  tap on a jackal or hunter standing near another could pick its neighbour.
+- New `CT_TEST=touch_targets` autotest: in every multi-foe fight it taps each
+  foe's body twice and head twice through `choose_target()` (which every
+  targeting command uses). Now 38 taps, 0 wrong (the old code got 6 wrong).
+- `scripts/battle/battle.gd`: new static `tap_rect()`; `tap()` picks the
+  nearest body centre. `tools/autotest.gd`: `_touch_targets_test()`.
+
 ## 2026-12-03 19:05 EST — `bugfix_door_and_event_reachability_checks` (v0.11.10)
 
 Every door and examinable spot is now checked to be reachable, and autoplay uses them the way a player does.

@@ -549,6 +549,9 @@ func _run(scenario: String) -> void:
 		"maps":
 			await _maps_test()
 			get_tree().quit()
+		"touch_targets":
+			await _touch_targets_test()
+			get_tree().quit()
 		"balance":
 			# each key fight several times with a sensible autopilot
 			var cases := [
@@ -641,6 +644,79 @@ func _tap_game(p: Vector2) -> void:
 	await get_tree().process_frame
 	_finger(_to_window(p), false)
 	await wait(0.25)
+
+
+func _touch_targets_test() -> void:
+	## CT_TEST=touch_targets: in every multi-foe fight, tapping a foe's body
+	## twice, or its head twice, must pick exactly that foe (every targeting
+	## command goes through choose_target). Prints a PASS/FAIL line.
+	var cases := [
+		["S5", "has_sword,mara_joined,fen_fights", "", "jackals"],
+		["S5", "has_sword,mara_joined,fen_fights", "", "hunters"],
+		["S9", "has_sword,mara_joined,fen_fights", "", "bridge"],
+		["S1", "", "act1", "_jackal_battle", []],
+		["S1", "", "act1", "_ridge_battle", []],
+		["S1", "", "act1", "_rob_battle", []],
+		["S3", "has_sword", "act1", "_hunter_battle", [["rook"]]],
+		["S4", "has_sword,fen_fights", "act2", "_gate_battle", []],
+	]
+	var fails := []
+	var n := 0
+	for c in cases:
+		Game.new_run()
+		Game.run.scene = c[0]
+		for f in str(c[1]).split(",", false):
+			Game.set_flag(f)
+		_preset()
+		var def: Dictionary
+		if c[2] == "":
+			var en := {"jackals": [BattleDefs.enemy("jackal"), BattleDefs.enemy("jackal"), BattleDefs.enemy("jackal")],
+				"hunters": [BattleDefs.enemy("hunter"), BattleDefs.enemy("hunter_captain"), BattleDefs.enemy("guard")],
+				"bridge": [BattleDefs.enemy("hunter"), BattleDefs.enemy("hunter_captain"), BattleDefs.enemy("hunter", {"spd": 13})]}
+			def = {"id": "test", "title": "Touch targets", "bg": "bridge" if c[3] == "bridge" else "road", "party": main.story.party(), "enemies": en[c[3]]}
+		else:
+			var act: Node = main.story.acts[c[2]]
+			main.story.part = act
+			def = act.callv(c[3], c[4])
+		main.battle(def)
+		var b: Battle = null
+		for i in 60:
+			await wait(0.1)
+			b = main.story.current_battle()
+			if b and b.enemies.size() > 0 and b.enemies[0].position != Vector2.ZERO:
+				break
+		await wait(2.0)
+		if b == null:
+			fails.append("%s: no battle" % str(c[3]))
+			continue
+		var foes: Array = b.enemies.filter(func(x: BattleUnit) -> bool: return x.alive)
+		if foes.size() < 2:
+			print("[auto] touch_targets skip %s: %d foe(s)" % [str(c[3]), foes.size()])
+		for u: BattleUnit in foes:
+			for where in ["body", "head"]:
+				var p: Vector2 = u.center() if where == "body" else u.head() + Vector2(0, -1.0 * u.k)
+				var res := {}
+				var pick := func() -> void:
+					res.u = await b.choose_target(foes)
+				pick.call()
+				await get_tree().process_frame
+				for k in 2:
+					b.tap(p)
+					await get_tree().process_frame
+					await get_tree().process_frame
+				for k in 10:
+					if res.has("u"):
+						break
+					await get_tree().process_frame
+				n += 1
+				if not res.has("u") or res.u != u:
+					fails.append("%s: tapped %s's %s at %s, got %s" % [str(c[3]), u.uname, where, p, res.get("u").uname if res.get("u") else "nothing"])
+		await shot("touch_targets_" + str(c[3]))
+		b.queue_free()
+		await wait(0.3)
+	for f in fails:
+		print("[auto] touch_targets BAD ", f)
+	print("[auto] touch_targets %s: %d taps, %d wrong" % ["PASS" if fails.is_empty() else "FAIL", n, fails.size()])
 
 
 func _maps_test() -> void:

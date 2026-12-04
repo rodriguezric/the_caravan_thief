@@ -35,12 +35,16 @@ func _init() -> void:
 	var hl := Art.label("SETTINGS", Pal.LEMON)
 	hl.position = Vector2(7, 3)
 	head.add_child(hl)
+	var display: Array = []
+	if Fullscreen.available():
+		display = [{"kind": "header", "text": "DISPLAY"}, {"kind": "toggle", "key": "fullscreen", "text": "Fullscreen"}]
 	rows = [
 		{"kind": "header", "text": "AUDIO"},
 		{"kind": "slider", "key": "master", "text": "Master volume"},
 		{"kind": "slider", "key": "music", "text": "Music"},
 		{"kind": "slider", "key": "sfx", "text": "Sound effects"},
 		{"kind": "slider", "key": "voice", "text": "Voices (text blips)"},
+	] + display + [
 		{"kind": "header", "text": "ACCESSIBILITY"},
 		{"kind": "toggle", "key": "reduced_motion", "text": "Reduced motion"},
 		{"kind": "toggle", "key": "shake", "text": "Screen shake"},
@@ -139,7 +143,8 @@ func _refresh() -> void:
 				back.visible = l.visible
 				(back.get_child(0) as ColorRect).size.x = 100.0 * val
 			"toggle":
-				v.text = "On" if Game.settings[r.key] else "Off"
+				var on: bool = Fullscreen.shown_on() if r.key == "fullscreen" else Game.settings[r.key]
+				v.text = "On" if on else "Off"
 			"choice":
 				v.text = "< %s >" % r.opts[int(Game.settings[r.key])]
 			"info":
@@ -184,7 +189,17 @@ func tap(p: Vector2) -> bool:
 
 func _process(delta: float) -> void:
 	t += delta
+	# F11, Alt+Enter or the browser can change fullscreen while this is open
+	if Engine.get_process_frames() % 15 == 0:
+		_refresh()
 	cursor.position.x = 4 - (1 if fmod(t, 0.5) < 0.25 else 0)
+
+
+func _flip(key: String) -> void:
+	if key == "fullscreen":
+		Fullscreen.toggle()
+	else:
+		Game.settings[key] = not Game.settings[key]
 
 
 func _selectable(i: int) -> bool:
@@ -229,7 +244,7 @@ func run() -> void:
 					else:
 						Sfx.play("blip")
 				"toggle":
-					Game.settings[r.key] = not Game.settings[r.key]
+					_flip(r.key)
 					Sfx.play("blip")
 				"choice":
 					Game.settings[r.key] = clampi(int(Game.settings[r.key]) + dx, 0, r.opts.size() - 1)
@@ -238,7 +253,7 @@ func run() -> void:
 		elif Input.is_action_just_pressed("accept"):
 			match r.kind:
 				"toggle":
-					Game.settings[r.key] = not Game.settings[r.key]
+					_flip(r.key)
 					Sfx.play("confirm")
 				"action":
 					await _do_action(r.key)
@@ -264,9 +279,7 @@ func _do_action(key: String) -> void:
 	if c == 1:
 		match key:
 			"reset_settings":
-				Game.settings = Game.DEFAULT_SETTINGS.duplicate()
-				Game.save_settings()
-				Game.apply_settings()
+				Game.reset_settings()
 			"clear_progress":
 				Game.clear_progress()
 			"clear_all":

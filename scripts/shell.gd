@@ -45,6 +45,7 @@ func _ready() -> void:
     touch = TouchControls.new()
     add_child(touch)
     get_viewport().size_changed.connect(_layout)
+    get_viewport().size_changed.connect(Fullscreen.sync)
     _layout()
 
 
@@ -66,3 +67,41 @@ func _layout() -> void:
 func to_game(window_pos: Vector2) -> Vector2:
     ## Window coordinates -> game (320x180) coordinates.
     return (window_pos - game_rect.position) / game_scale
+
+
+func _process(_delta: float) -> void:
+    Fullscreen.guard_alt_enter()
+
+
+func _input(event: InputEvent) -> void:
+    ## F11 / Alt+Enter toggle fullscreen everywhere (and aren't passed on, so
+    ## Enter doesn't also confirm). Any press carries a remembered web
+    ## fullscreen. The game picture gets no mouse events of its own, so clicks
+    ## and hovers go to the "mouse_buttons" group here.
+    if event is InputEventKey and event.pressed and not event.echo:
+        Fullscreen.on_user_input()
+        if event.keycode == KEY_F11 or (event.alt_pressed and event.keycode in [KEY_ENTER, KEY_KP_ENTER]):
+            Fullscreen.toggle()
+            get_viewport().set_input_as_handled()
+    elif event is InputEventJoypadButton and event.pressed:
+        Fullscreen.on_user_input()
+    elif event is InputEventMouseButton:
+        if event.pressed:
+            Fullscreen.on_user_input()
+        if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+            var b := _mouse_button(to_game(event.position))
+            if b:
+                b.press()
+                get_viewport().set_input_as_handled()
+    elif event is InputEventMouseMotion:
+        var b := _mouse_button(to_game(event.position))
+        for n in get_tree().get_nodes_in_group("mouse_buttons"):
+            n.set_hover(n == b)
+
+
+func _mouse_button(p: Vector2) -> Control:
+    for n in get_tree().get_nodes_in_group("mouse_buttons"):
+        var c := n as Control
+        if c and c.is_visible_in_tree() and c.get_global_rect().has_point(p):
+            return c
+    return null

@@ -558,6 +558,9 @@ func _run(scenario: String) -> void:
 		"touch_screens":
 			await _touch_screens_test()
 			get_tree().quit()
+		"fullscreen":
+			await _fullscreen_test()
+			get_tree().quit()
 		"help":
 			# every line the battle help bar can show, measured against its width
 			Game.new_run()
@@ -754,6 +757,119 @@ func _option_strings(opt: String, strs: RegEx, texts: RegEx) -> Array:
 	for sm in strs.search_all(dicts.sub(opt, "", true)):
 		out.append(sm.get_string(1).replace("\\\"", "\""))
 	return out
+
+
+func _key(code: Key, pressed: bool, alt: bool = false) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = pressed
+	e.alt_pressed = alt
+	Input.parse_input_event(e)
+
+
+func _fullscreen_test() -> void:
+	## CT_TEST=fullscreen (godot-jrpg-style options rule 3): fullscreen by
+	## every path (F11, Alt+Enter, the Settings row, the title corner button),
+	## the setting matching the real window after each, the setting following
+	## a window change made some other way, and Alt+Enter never confirming an
+	## open menu. Windowed run, CT_DIR in the scratchpad. PASS/FAIL line.
+	var fails := []
+	var check := func(label: String, want: bool) -> void:
+		await wait(0.6)
+		var real := Fullscreen.is_on()
+		var saved: bool = Game.settings.fullscreen
+		var f = Game._read_json(Game._path(Game.SETTINGS_PATH))
+		var on_disk: bool = f is Dictionary and bool(f.get("fullscreen", false))
+		print("[auto] fullscreen %s: window %s, setting %s, file %s" % [label, real, saved, on_disk])
+		if real != want or saved != want or on_disk != want:
+			fails.append("%s: want %s, window %s, setting %s, file %s" % [label, want, real, saved, on_disk])
+	main.fade_rect.color.a = 0.0
+	await check.call("start", false)
+	# F11
+	_key(KEY_F11, true)
+	_key(KEY_F11, false)
+	await check.call("F11 on", true)
+	_key(KEY_F11, true)
+	_key(KEY_F11, false)
+	await check.call("F11 off", false)
+	# Alt+Enter with a choice open: toggles, and the choice stays open
+	var d: DialogBox = main.dialog
+	var picked := {"v": -2}
+	var asker := func() -> void:
+		picked.v = await d.ask("Alt+Enter must not pick this.", ["Keep", "Picked"])
+	asker.call()
+	await wait(1.2)
+	_key(KEY_ALT, true)
+	await wait(0.1)
+	_key(KEY_ENTER, true, true)
+	await wait(0.1)
+	await shot("fs_alt_enter")
+	_key(KEY_ENTER, false, true)
+	await wait(0.1)
+	_key(KEY_ALT, false)
+	await check.call("Alt+Enter on", true)
+	if picked.v != -2:
+		fails.append("Alt+Enter confirmed the open choice (%d)" % picked.v)
+	if not InputMap.action_get_events("accept").any(func(e) -> bool: return e is InputEventKey and (e.keycode == KEY_ENTER or e.physical_keycode == KEY_ENTER)):
+		fails.append("Enter not back on accept after Alt was released")
+	_send("accept", true)
+	await wait(0.05)
+	_send("accept", false)
+	await wait(0.6)
+	if picked.v == -2:
+		fails.append("plain Enter/accept didn't close the choice afterwards")
+	# Settings row
+	var scr := SettingsScreen.new()
+	main.cine_layer.add_child(scr)
+	var row := scr.rows.find_custom(func(r: Dictionary) -> bool: return r.get("key", "") == "fullscreen")
+	if row < 0:
+		fails.append("no Fullscreen row in Settings")
+	else:
+		var runner := func() -> void:
+			await scr.run()
+		runner.call()
+		await wait(0.3)
+		scr.sel = row
+		scr._follow_sel()
+		scr._refresh()
+		await shot("fs_settings_on")
+		_send("accept", true)
+		await wait(0.05)
+		_send("accept", false)
+		await check.call("Settings row off", false)
+		await wait(0.3)
+		await shot("fs_settings_off")
+		_send("cancel", true)
+		await wait(0.05)
+		_send("cancel", false)
+		await wait(0.3)
+	if is_instance_valid(scr):
+		scr.queue_free()
+	# title corner button, with a real mouse click
+	var title := TitleScreen.new()
+	main.cine_layer.add_child(title)
+	await wait(0.5)
+	var mv := InputEventMouseMotion.new()
+	mv.position = _to_window(Vector2(310, 9))
+	Input.parse_input_event(mv)
+	await wait(0.2)
+	await shot("fs_title_hover")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = mv.position
+	click.pressed = true
+	Input.parse_input_event(click)
+	click = click.duplicate()
+	click.pressed = false
+	Input.parse_input_event(click)
+	await check.call("corner button on", true)
+	await shot("fs_title_on")
+	# leaving fullscreen some other way (the OS, the browser) turns it off
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	await check.call("window left fullscreen", false)
+	title.queue_free()
+	print("[auto] fullscreen %s%s" % ["PASS" if fails.is_empty() else "FAIL", "" if fails.is_empty() else ": " + "; ".join(fails)])
 
 
 func _touch_screens_test() -> void:

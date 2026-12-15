@@ -28,6 +28,10 @@ extends Node
 ##                    scrolling in Settings/Achievements, a tap-the-screen minigame
 ##   fullscreen       F11, Alt+Enter (over an open choice), the Settings row and
 ##                    the title corner button; window vs. setting vs. file
+##   markers          every story marker centres on the whole thing it marks
+##                    (door run, exit, prop, NPC; godot-jrpg-style 7b3):
+##                    World.marker_x and the placed sprite vs. the map data,
+##                    a screenshot each; prints PASS/FAIL
 ##   notebattle       a stat note up as a battle opens moves below the
 ##                    battle's turn order and help line (y 40), and back
 ##   resume           (with CT_AUTOPLAY=1) saves resume on the spot: in each
@@ -582,6 +586,8 @@ func _run(scenario: String) -> void:
 			get_tree().quit()
 		"maps":
 			await _maps_test()
+		"markers":
+			await _markers_test()
 			get_tree().quit()
 		"touch_targets":
 			await _touch_targets_test()
@@ -2116,6 +2122,96 @@ func _maps_test() -> void:
 	for b in bad:
 		print("[auto] maps BAD ", b)
 	print("[auto] maps %s: %d maps, %d events, %d unreachable" % ["PASS" if bad.is_empty() else "FAIL", maps.size(), n_events, bad.size()])
+
+
+func _markers_test() -> void:
+	## CT_TEST=markers (godot-jrpg-style 7b3): every story marker centres on
+	## the whole thing it marks. For each s.marker() tile, on its map, the
+	## expected x is worked out here from the map data (the midpoint of the
+	## door run on that row or the row above, of the exit rect, of the prop
+	## sprite, or the NPC standing there; else the tile centre) and compared
+	## with World.marker_x and with the marker sprite show_marker places.
+	Game.new_run()
+	_preset()
+	# [act, map func, scene, args, tile, where in the story]
+	var marks := [["act1", "waystation_map", "P1", [], Vector2i(20, 8), "act1:160 road east"],
+		["act1", "saltway_map", "S1", [], Vector2i(10, 6), "act1:545 listen guards"],
+		["act1", "saltway_map", "S1", [], Vector2i(18, 5), "act1:566 listen ollo"],
+		["act1", "saltway_map", "S1", [], Vector2i(26, 5), "act1:570 listen factor"],
+		["act1", "camp_map", "S2", [], Vector2i(28, 10), "act1:770 cream wagon"],
+		["act1", "camp_map", "S2", [], Vector2i(30, 9), "act1:828 cream wagon"],
+		["act1", "wagon_map", "S3", [], Vector2i(6, 4), "act1:1067 the box"],
+		["act2", "rookery_map", "S4", [true], Vector2i(18, 4), "act2:108 rookery"],
+		["act2", "shrine_map", "S7", [], Vector2i(13, 5), "act2:1076 terrace"],
+		["act3", "pass_map", "S10", [], Vector2i(11, 2), "act3:493 cliff face"]]
+	var bad := []
+	for m in marks:
+		Game.run.scene = m[2]
+		var act: Node = main.story.acts[m[0]]
+		main.story.part = act
+		var def: Dictionary = act.callv(m[1], m[3])
+		var w: World = main.load_map(def, Vector2i(1, 1), 0)
+		await get_tree().process_frame
+		var t: Vector2i = m[4]
+		var want := w.tile_center(t).x
+		var what := "tile"
+		var found := false
+		for id in w.by_id:
+			var a: Actor = w.by_id[id]
+			if is_instance_valid(a) and a.visible and w.tile_of(a.position) == t:
+				want = a.position.x
+				what = "npc " + str(id)
+				found = true
+				break
+		for front in [false, true]:
+			if found:
+				break
+			for ps in w.prop_spans:
+				var sp: Sprite2D = ps.sprite
+				var area: Rect2i = ps.area
+				if (area.has_point(t + Vector2i(0, -1)) if front else (ps.tile == t or area.has_point(t))):
+					var tex_w := sp.texture.get_width()
+					var l := sp.position.x + sp.offset.x
+					want = l + tex_w * 0.5
+					what = "%sprop %dpx wide at x %d..%d" % ["step in front of " if front else "", tex_w, l, l + tex_w]
+					found = true
+					break
+		if not found:
+			for y in [t.y, t.y - 1]:
+				if y < 0 or (def.rows[y] as String)[t.x] != "D":
+					continue
+				var row: String = def.rows[y]
+				var x0 := t.x
+				while x0 > 0 and row[x0 - 1] == "D":
+					x0 -= 1
+				var x1 := t.x
+				while x1 + 1 < row.length() and row[x1 + 1] == "D":
+					x1 += 1
+				want = (x0 + x1 + 1) * World.TILE * 0.5
+				what = "door tiles %d..%d" % [x0, x1]
+				found = true
+				break
+		if not found:
+			for e in def.get("exits", []):
+				var r: Rect2i = e.rect
+				if r.has_point(t):
+					want = (r.position.x * 2 + r.size.x) * World.TILE * 0.5
+					what = "exit %s" % r
+					break
+		w.player.position = w.tile_center(t + Vector2i(0, 2))
+		main.fade_rect.color.a = 0.0
+		var got := w.marker_x(t)
+		w.show_marker(t)
+		var shown := w.marker.position.x
+		var ok := absf(got - want) < 0.01 and absf(shown - want) < 0.01
+		print("[auto] marker %s %s %s on %s at %s: x %.1f (want %.1f, tile centre %.1f)" % ["ok" if ok else "BAD", m[5], def.id, what, t, got, want, w.tile_center(t).x])
+		if not ok:
+			bad.append(m[5])
+		w.shot(w.tile_center(t), 2.0, 0.05)
+		await wait(0.8)
+		shot("marker_" + str(m[5]).replace(":", "_").replace(" ", "_"))
+		await wait(0.3)
+	print("[auto] markers %s: %d markers, %d off-centre" % ["PASS" if bad.is_empty() else "FAIL", marks.size(), bad.size()])
 
 
 func _shop_test() -> void:

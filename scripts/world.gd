@@ -22,6 +22,8 @@ var player: Actor
 var npcs: Array = []
 var by_id := {}
 var props := {}
+## Every placed prop's {tile, area, sprite}, for marker_x (godot-jrpg-style 7b3).
+var prop_spans := []
 var cam: Camera2D
 ## Who is keeping the player still, by reason ("event", "story", "fade",
 ## "menu", "battle", "minigame", "autoplay"). Each owner holds and releases
@@ -289,6 +291,7 @@ func add_prop(p: Dictionary) -> Sprite2D:
 	if p.has("event") and area.size == Vector2i.ZERO:
 		for et in event_tiles(rows, t):
 			events[et] = p.event
+	prop_spans.append({"tile": t, "area": area, "sprite": s})
 	return s
 
 
@@ -931,9 +934,43 @@ func show_marker(tile: Vector2i) -> void:
 		marker.texture = Art.ui("marker")
 		marker.z_index = 30
 		add_child(marker)
-	marker.position = tile_center(tile) + Vector2(0, -22)
+	marker.position = Vector2(marker_x(tile), tile_center(tile).y - 22)
 	marker.set_meta("y", marker.position.y)
+	marker.set_meta("tile", tile)
 	marker.visible = true
+
+
+func marker_x(t: Vector2i) -> float:
+	## Where a marker on tile t centres horizontally (godot-jrpg-style 7b3):
+	## over the whole thing it marks, not the one tile the story names. In
+	## order: someone standing on t (never Rook); a prop whose footprint or
+	## anchor is t, then one whose footprint is just above t (t is the step in
+	## front of it), at its sprite's centre; a run of door tiles on t's row or
+	## the row just above (the step in front of a wall door); an exit rect
+	## holding t; else the tile's centre.
+	for a in by_id.values():
+		if is_instance_valid(a) and a.visible and tile_of(a.position) == t:
+			return a.position.x
+	# a prop on t, then one whose footprint is on the row just above (t is
+	# the step in front of it, as with a wall door)
+	for front in [false, true]:
+		for ps in prop_spans:
+			var sp: Sprite2D = ps.sprite
+			if not is_instance_valid(sp):
+				continue
+			var area: Rect2i = ps.area
+			var hit: bool = area.has_point(t + Vector2i(0, -1)) if front else (ps.tile == t or area.has_point(t))
+			if hit:
+				return sp.position.x + sp.offset.x + sp.texture.get_width() * 0.5
+	for y in [t.y, t.y - 1]:
+		var d := door_at(Vector2i(t.x, y))
+		if d.size.x > 0:
+			return d.position.x + d.size.x * 0.5
+	for e in def.get("exits", []):
+		var r: Rect2i = e.rect
+		if r.has_point(t):
+			return (r.position.x + r.size.x * 0.5) * TILE
+	return tile_center(t).x
 
 
 func hide_marker() -> void:

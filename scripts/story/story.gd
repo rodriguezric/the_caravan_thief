@@ -216,7 +216,7 @@ func snapshot() -> bool:
 	var p := w.player
 	var mk = null
 	if w.marker and w.marker.visible:
-		var t := w.tile_of(w.marker.position + Vector2(0, 22))
+		var t: Vector2i = w.marker.get_meta("tile")
 		mk = [t.x, t.y]
 	Game.run.location = {"scene": Game.run.scene, "phase": phase, "map": str(w.def.get("id", "")),
 		"name": str(w.def.get("name", Data.scene(Game.run.scene).place)), "x": p.position.x, "y": p.position.y,

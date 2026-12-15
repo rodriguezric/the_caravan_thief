@@ -1,5 +1,22 @@
 # Patch Notes
 
+## 2026-12-15 12:46 EST — `bugfix_marker_centre_on_whole_target` (v0.15.3)
+
+Objective markers now sit centred over the thing they point at.
+
+- The marker leading Rook to the cream wagon in the camp sat over the wagon's
+  left wheel; it now sits in the middle of the wagon. Markers on doors, exits,
+  props and people all centre on the whole thing, not one tile of it
+  (godot-jrpg-style v1.21.0, rule 7b3).
+- `world.gd`: new `marker_x(tile)` (someone standing there, a prop on the tile
+  or just above it, a door run on the row or the row above, an exit rect,
+  else the tile centre); `show_marker` uses it and keeps the requested tile as
+  metadata; props record `{tile, area, sprite}` in `prop_spans`.
+- `story.gd`: saves the marker's requested tile instead of reading it back
+  from the sprite's position, so a centred marker can't save the next tile.
+- `tools/autotest.gd`: `CT_TEST=markers` checks all 10 story markers against
+  the map data, with a screenshot each.
+
 ## 2026-12-04 10:15 EST — `bugfix_stat_note_over_battle_header` (v0.15.2)
 
 A stat note still on screen as a battle opens no longer covers the battle's help line.

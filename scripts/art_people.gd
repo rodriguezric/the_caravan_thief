@@ -994,7 +994,8 @@ static func _brow(b: PixBuf, s: Dictionary, ex: int, ey: int, left: bool, mood: 
 	## One eyebrow over the eye at ex (eyes are 2 x 3 from ey): flush on the
 	## eye, three pixels with a tail past the eye's outer edge, shaped by its
 	## type and the mood. Coloured from the hair, darkened so light hair still
-	## reads against skin. Glasses frames read as the brow, except in shock.
+	## reads against skin. A glasses frame's top bar reads as the brow, so
+	## only a startled (shock) brow shows above it.
 	var framed: bool = s.get("glasses", false)
 	var key: String = BROW_MOOD.get(mood, "")
 	if framed and key != "shock":
@@ -1010,6 +1011,38 @@ static func _brow(b: PixBuf, s: Dictionary, ex: int, ey: int, left: bool, mood: 
 	var xs := [ex + (1 if left else 0), ex + (0 if left else 1), ex + (-1 if left else 2)]
 	for i in 3:
 		b.pset(xs[i], ey + int(rows[i]), col)
+
+
+static func _frame_col(s: Dictionary, skin: Color) -> Color:
+	## Glasses frame colour: the spec's "frame", else a dark frame on light
+	## skin and a light steel one on dark skin, kept off the eyes' INK so the
+	## rim reads apart from the face (jrpg_art_style Glasses).
+	if s.has("frame"):
+		return s.frame
+	return Pal.INK2.lerp(Pal.SLATE, 0.35) if skin.get_luminance() > 0.45 else Pal.STEEL.lerp(Pal.FROST, 0.2)
+
+
+static func _glasses(b: PixBuf, s: Dictionary, eyes: Array, ey: int, side: bool, skin: Color) -> void:
+	## Glasses (jrpg_art_style Glasses, godot-jrpg-style v1.22.0): opaque
+	## white glass over each 2 x 3 eye (no pupil shows, in any mood or
+	## blink), a square 4 x 5 frame round it, a bridge over the nose and arms
+	## back to the ears: both from the front, the far one only in
+	## three-quarter. Faces aren't drawn from behind, so no back view.
+	if not s.get("glasses", false):
+		return
+	var fr := _frame_col(s, skin)
+	for ex in eyes:
+		b.rect(ex, ey, 2, 3, Pal.WHITE)
+		b.rect(ex - 1, ey - 1, 4, 1, fr)
+		b.rect(ex - 1, ey + 3, 4, 1, fr)
+		b.rect(ex - 1, ey, 1, 3, fr)
+		b.rect(ex + 2, ey, 1, 3, fr)
+	b.rect(eyes[0] + 3, ey, eyes[1] - eyes[0] - 4, 1, fr)
+	if side:
+		b.rect(eyes[0] - 4, ey, 3, 1, fr)
+	else:
+		b.rect(eyes[0] - 3, ey, 2, 1, fr)
+		b.rect(eyes[1] + 3, ey, 2, 1, fr)
 
 
 static func _face(b: PixBuf, s: Dictionary, dir: int, mood: String, hx: float, hy: float, skin: Color, head: Array) -> void:
@@ -1087,13 +1120,12 @@ static func _face(b: PixBuf, s: Dictionary, dir: int, mood: String, hx: float, h
 				b.pset(ex, ey, Pal.WHITE)
 				b.pset(ex + 1, ey + 2, iris)
 		_brow(b, s, ex, ey, i == 0, em, skin)
-		if s.get("glasses", false):
-			b.rect(ex - 1, ey - 1, 4, 1, Pal.INK2)
 	if s.get("scar", false):
 		var so := -4 if side else 0
 		b.pset(ix + 4 + so, ey + 1, Pal.ROSE.lerp(skin, 0.4))
 		b.pset(ix + 5 + so, ey + 2, Pal.ROSE.lerp(skin, 0.4))
 	if s.get("mask", false):
+		_glasses(b, s, eyes, ey, side, skin)
 		return
 	var blush := Pal.PINK.lerp(Pal.ROSE, 0.3)
 	var mouth := Pal.shade(skin).lerp(Pal.INK2, 0.4)
@@ -1109,6 +1141,8 @@ static func _face(b: PixBuf, s: Dictionary, dir: int, mood: String, hx: float, h
 	if s.get("freckles", false):
 		b.pset(ix - (2 if side else 5), ey + 3, Pal.CLAY.lerp(skin, 0.4))
 		b.pset(ix + (5 if side else 3), ey + 3, Pal.CLAY.lerp(skin, 0.4))
+	# glasses last, so the blush, freckles and scar don't cut into the frame
+	_glasses(b, s, eyes, ey, side, skin)
 	var my := ey + 4
 	if s.get("mustache", false):
 		b.rect(mx - 1, ey + 4, 4, 1, Pal.deep(s.get("hair", Pal.BARK)))

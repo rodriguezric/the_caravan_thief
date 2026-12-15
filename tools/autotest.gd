@@ -32,6 +32,11 @@ extends Node
 ##                    (door run, exit, prop, NPC; godot-jrpg-style 7b3):
 ##                    World.marker_x and the placed sprite vs. the map data,
 ##                    a screenshot each; prints PASS/FAIL
+##   glasses          a glasses wearer (light and dark skin) front, side and
+##                    back in every mood and blink, as a 3x sheet in CT_OUT
+##                    (glasses.png); checks the lens hides the eye (no INK),
+##                    the frame is a square (not a bar) and never pure INK;
+##                    prints PASS/FAIL
 ##   notebattle       a stat note up as a battle opens moves below the
 ##                    battle's turn order and help line (y 40), and back
 ##   resume           (with CT_AUTOPLAY=1) saves resume on the spot: in each
@@ -588,6 +593,8 @@ func _run(scenario: String) -> void:
 			await _maps_test()
 		"markers":
 			await _markers_test()
+		"glasses":
+			_glasses_test()
 			get_tree().quit()
 		"touch_targets":
 			await _touch_targets_test()
@@ -2122,6 +2129,88 @@ func _maps_test() -> void:
 	for b in bad:
 		print("[auto] maps BAD ", b)
 	print("[auto] maps %s: %d maps, %d events, %d unreachable" % ["PASS" if bad.is_empty() else "FAIL", maps.size(), n_events, bad.size()])
+
+
+func _glasses_test() -> void:
+	## CT_TEST=glasses (jrpg_art_style Glasses, godot-jrpg-style v1.22.0).
+	## Renders each spec with and without glasses and looks only at the
+	## pixels the glasses change: no pure INK there (the glass hides the eye
+	## and the frame is never INK), white glass present, the frame colour
+	## present and the changed block at least 5 rows tall (a square frame,
+	## not a bar over the eye). The sheet is for eyeballing.
+	var moods: Array = ["", "smile", "smirk", "grin", "laugh", "sly", "sad", "cry", "worried", "shock", "scared",
+		"angry", "determined", "hurt", "closed", "sleep", "omen", "hollow", "+blink", "smile+blink", "sad+open"]
+	var dark := Data.spec("rook").duplicate()
+	dark.skin = Color("6a4632")
+	dark.id = "dark"
+	var specs: Array = [Data.spec("rook").duplicate(), dark]
+	var dirs := [0, 2, 1]
+	var cell := Vector2i(ArtPeople.W, ArtPeople.H)
+	var k := 3
+	var sheet := Image.create_empty(moods.size() * cell.x * k, specs.size() * dirs.size() * cell.y * k, false, Image.FORMAT_RGBA8)
+	sheet.fill(Pal.SAND if "SAND" in Pal else Color("c8b08c"))
+	var bad := []
+	var n := 0
+	for si in specs.size():
+		var plain: Dictionary = specs[si]
+		var worn: Dictionary = plain.duplicate()
+		worn.glasses = true
+		var fr: Color = ArtPeople._frame_col(worn, plain.skin)
+		for di in dirs.size():
+			for mi in moods.size():
+				var mood: String = moods[mi]
+				var a: Image = ArtPeople.render(plain, dirs[di], 4, mood).img
+				var g: Image = ArtPeople.render(worn, dirs[di], 4, mood).img
+				var r0 := Rect2i()
+				var inks := 0
+				var whites := 0
+				var frames := 0
+				for y in g.get_height():
+					for x in g.get_width():
+						var c := g.get_pixel(x, y)
+						if c.is_equal_approx(a.get_pixel(x, y)):
+							continue
+						r0 = Rect2i(x, y, 1, 1) if r0.size == Vector2i.ZERO else r0.expand(Vector2i(x, y)).expand(Vector2i(x + 1, y + 1))
+						if c.is_equal_approx(Pal.INK):
+							inks += 1
+						elif absf(c.r - fr.r) + absf(c.g - fr.g) + absf(c.b - fr.b) < 0.02:
+							frames += 1
+				# the glass: white over both eyes in the glasses render
+				for y in range(r0.position.y, r0.end.y):
+					for x in range(r0.position.x, r0.end.x):
+						if g.get_pixel(x, y).is_equal_approx(Pal.WHITE):
+							whites += 1
+				var tag := "%s dir %d mood '%s'" % [plain.id, dirs[di], mood]
+				n += 1
+				if dirs[di] == 1:
+					if r0.size != Vector2i.ZERO:
+						bad.append("%s: back view changed %s" % [tag, r0])
+				elif inks > 0 or whites < 12 or frames < 20 or r0.size.y < 5:
+					bad.append("%s: ink %d white %d frame %d block %s" % [tag, inks, whites, frames, r0])
+				var big := g.duplicate()
+				big.resize(cell.x * k, cell.y * k, Image.INTERPOLATE_NEAREST)
+				sheet.blend_rect(big, Rect2i(Vector2i.ZERO, big.get_size()), Vector2i(mi * cell.x * k, (si * dirs.size() + di) * cell.y * k))
+	if out != "":
+		sheet.save_png(out.path_join("glasses.png"))
+		# close-ups of the face: neutral, shock, blink, laugh; front and side
+		var zm := ["", "shock", "+blink", "laugh"]
+		var face := Rect2i(12, 12, 24, 20)
+		var z := 8
+		var zoom := Image.create_empty(zm.size() * 2 * face.size.x * z, specs.size() * face.size.y * z, false, Image.FORMAT_RGBA8)
+		zoom.fill(Color("c8b08c"))
+		for si in specs.size():
+			var worn: Dictionary = (specs[si] as Dictionary).duplicate()
+			worn.glasses = true
+			for mi in zm.size():
+				for di in 2:
+					var im: Image = ArtPeople.render(worn, [0, 2][di], 4, zm[mi]).img.get_region(face)
+					im.resize(face.size.x * z, face.size.y * z, Image.INTERPOLATE_NEAREST)
+					zoom.blend_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i((mi * 2 + di) * face.size.x * z, si * face.size.y * z))
+		zoom.save_png(out.path_join("glasses_zoom.png"))
+	for b in bad:
+		print("[auto] glasses BAD ", b)
+	print("[auto] glasses %s: %d renders, %d bad" % ["PASS" if bad.is_empty() else "FAIL", n, bad.size()])
+	get_tree().quit()
 
 
 func _markers_test() -> void:

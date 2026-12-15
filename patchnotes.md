@@ -1,5 +1,21 @@
 # Patch Notes
 
+## 2026-12-15 12:48 EST — `bugfix_glasses_square_frame_standard` (v0.15.4)
+
+Glasses are drawn as real glasses: a square frame round white glass.
+
+- Anyone wearing glasses gets a square frame round each eye with opaque
+  white glass, a bridge over the nose and arms back to the ears; the frame is
+  dark on light skin and light steel on dark skin. Before, glasses were a bar
+  over each eye with the eye still showing (jrpg_art_style v1.4.0,
+  godot-jrpg-style v1.22.0). No one in the current cast wears glasses yet.
+- `art_people.gd`: new `_glasses()` and `_frame_col()` (a spec's `frame`
+  colour overrides), drawn after the blush, freckles and scar so nothing cuts
+  into the frame; the old bar in the eye loop is gone.
+- `tools/autotest.gd`: `CT_TEST=glasses` renders a wearer on light and dark
+  skin, front / side / back, in every mood and blink, checks the pixels, and
+  saves `glasses.png` and `glasses_zoom.png`.
+
 ## 2026-12-15 12:46 EST — `bugfix_marker_centre_on_whole_target` (v0.15.3)
 
 Objective markers now sit centred over the thing they point at.

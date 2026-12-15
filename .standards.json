@@ -1,9 +1,9 @@
 {
   "_about": "House standards this project was built to. Update with the standards-update skill.",
-  "stamped": "2026-12-04 10:21",
+  "stamped": "2026-12-15 12:49",
   "skills": {
-    "version": "1.13.0",
-    "commit": "afbc3a6",
+    "version": "1.22.0",
+    "commit": "77bd158",
     "used": [
       "godot-jrpg-style",
       "chipwave-song",
@@ -12,8 +12,8 @@
     ]
   },
   "docs": {
-    "version": "1.3.0",
-    "commit": "61b5c24",
+    "version": "1.4.0",
+    "commit": "8262c36",
     "used": [
       "jrpg_art_style",
       "jrpg_mobile_controls"
